@@ -141,6 +141,7 @@
   body {
     @apply font-sans text-sm antialiased bg-background text-foreground;
   }
+
   html {
     @apply font-sans;
   }

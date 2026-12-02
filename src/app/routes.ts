@@ -1,0 +1,20 @@
+export const ROUTES = {
+  home: "/",
+  assistant: "/assistant",
+  inbox: "/inbox",
+  waiting: "/waiting",
+  next: "/next",
+  projects: "/projects",
+  maybe: "/maybe",
+  reference: "/reference",
+  calender: "/calender",
+  pomodoro: "/pomodoro",
+  habits: "/habits",
+  review: "/review",
+  reports: "/reports",
+  trash: "/trash",
+  profile: "/profile",
+  settings: "/settings",
+} as const;
+
+export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];
