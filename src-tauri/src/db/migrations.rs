@@ -1,0 +1,50 @@
+use rusqlite::Connection;
+
+use crate::error::AppError;
+
+/// Append-only. Never edit a migration that has shipped; add a new one.
+const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_init.sql")];
+
+pub fn run(conn: &mut Connection) -> Result<(), AppError> {
+    let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    let current = usize::try_from(current)
+        .map_err(|_| AppError::Invalid("invalid database migration version".into()))?;
+
+    if current > MIGRATIONS.len() {
+        return Err(AppError::Invalid(
+            "this database was created by a newer version of DEM".into(),
+        ));
+    }
+
+    for (index, sql) in MIGRATIONS.iter().enumerate().skip(current) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.execute_batch(&format!("PRAGMA user_version = {}", index + 1))?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn applies_all_migrations_once() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run(&mut conn).unwrap();
+        run(&mut conn).unwrap(); // idempotent
+
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, MIGRATIONS.len() as i64);
+    }
+
+    #[test]
+    fn refuses_a_database_from_a_newer_app() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA user_version = 999").unwrap();
+        assert!(matches!(run(&mut conn), Err(AppError::Invalid(_))));
+    }
+}
