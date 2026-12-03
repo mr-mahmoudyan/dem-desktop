@@ -3,6 +3,7 @@ import { SettingsPage } from "@/features/settings/SettingsPage";
 import { AppLayout } from "./AppLayout";
 import { PlaceholderPage } from "./PlaceholderPage";
 import { ROUTES } from "./routes";
+import { PomodoroPage } from "@/features/pomodoro/PomodoroPage";
 
 const rel = (path: string) => path.slice(1); // "/inbox" -> "inbox"
 
@@ -20,7 +21,7 @@ export const router = createBrowserRouter([
       { path: rel(ROUTES.maybe), element: <PlaceholderPage title="Maybe one day" /> },
       { path: rel(ROUTES.reference), element: <PlaceholderPage title="Reference" /> },
       { path: rel(ROUTES.calender), element: <PlaceholderPage title="Calender" /> },
-      { path: rel(ROUTES.pomodoro), element: <PlaceholderPage title="Pomodoro" /> },
+      { path: rel(ROUTES.pomodoro), element: <PomodoroPage /> },
       { path: rel(ROUTES.habits), element: <PlaceholderPage title="Habits" /> },
       { path: rel(ROUTES.review), element: <PlaceholderPage title="Review" /> },
       { path: rel(ROUTES.reports), element: <PlaceholderPage title="Reports" /> },

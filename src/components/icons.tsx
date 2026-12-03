@@ -65,6 +65,8 @@ const PATHS = {
       <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
     </>
   ),
+  reset: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" />,
+  skip: <path d="M6 6l9 6-9 6zM19 6v12" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -3,7 +3,10 @@ use rusqlite::Connection;
 use crate::error::AppError;
 
 /// Append-only. Never edit a migration that has shipped; add a new one.
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../migrations/0001_init.sql"),
+    include_str!("../../migrations/0002_sessions.sql"),
+];
 
 pub fn run(conn: &mut Connection) -> Result<(), AppError> {
     let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;

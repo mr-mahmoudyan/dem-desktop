@@ -1,0 +1,162 @@
+import type { ReactNode } from "react";
+import { Icon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import {
+  DURATION_SECONDS,
+  KIND_LABEL,
+  SESSIONS_PER_CYCLE,
+} from "@/core/pomodoro/config";
+import { formatClock, progress } from "@/core/pomodoro/cycle";
+import type { SessionKind } from "@/core/types";
+import { cn } from "@/lib/utils";
+import { usePomodoro } from "@/features/pomodoro/PomodoroProvider";
+
+const KINDS: SessionKind[] = ["focus", "short_break", "long_break"];
+const RING_LENGTH = 2 * Math.PI * 150;
+
+function TimerRing({
+  fraction,
+  label,
+  children,
+}: {
+  fraction: number;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative flex size-[380px] items-center justify-center">
+      <svg
+        width="380"
+        height="380"
+        viewBox="0 0 380 380"
+        role="img"
+        aria-label={label}
+        className="absolute inset-0"
+      >
+        <circle cx="190" cy="190" r="184" fill="none" strokeWidth="1" className="stroke-border" />
+        <circle cx="190" cy="190" r="150" fill="none" strokeWidth="10" className="stroke-border" />
+        {fraction > 0 && (
+          <circle
+            cx="190"
+            cy="190"
+            r="150"
+            fill="none"
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={RING_LENGTH}
+            strokeDashoffset={RING_LENGTH * (1 - fraction)}
+            transform="rotate(-90 190 190)"
+            className="stroke-mark transition-[stroke-dashoffset] duration-300 ease-linear motion-reduce:transition-none"
+          />
+        )}
+        <circle cx="190" cy="190" r="168" fill="none" strokeWidth="1" strokeDasharray="2 6" className="stroke-border" />
+      </svg>
+      <div className="relative flex flex-col items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+export function PomodoroPage() {
+  const p = usePomodoro();
+  const idle = p.active === null;
+
+  const fraction = idle ? 0 : progress(p.remainingMs, p.plannedMs);
+  const percent = Math.round(fraction * 100);
+  const subtitle =
+    p.kind === "focus"
+      ? `Focus · Session ${p.sessionNumber} of ${SESSIONS_PER_CYCLE}`
+      : KIND_LABEL[p.kind];
+
+  const primaryLabel = idle ? "Start" : p.running ? "Pause" : "Resume";
+  const onPrimary = idle ? p.start : p.running ? p.pause : p.resume;
+
+  return (
+    <div className="flex min-h-full flex-col items-center gap-7 px-6 py-8">
+      <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">
+        <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">
+          Working on
+        </span>
+        <span className="text-xl font-medium text-muted-foreground">
+          No task selected
+        </span>
+      </div>
+
+      <div
+        role="group"
+        aria-label="Session type"
+        className="flex gap-1 rounded-full bg-secondary p-1"
+      >
+        {KINDS.map((kind) => {
+          const selected = p.kind === kind;
+          return (
+            <button
+              key={kind}
+              type="button"
+              aria-pressed={selected}
+              disabled={!idle}
+              onClick={() => p.selectKind(kind)}
+              className={cn(
+                "min-h-11 rounded-full border px-5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                selected
+                  ? "border-border bg-card font-semibold text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+                !idle && !selected && "opacity-50",
+                !idle && "cursor-default",
+              )}
+            >
+              {KIND_LABEL[kind]} · {DURATION_SECONDS[kind] / 60}
+            </button>
+          );
+        })}
+      </div>
+
+      <TimerRing
+        fraction={fraction}
+        label={`${KIND_LABEL[p.kind]} timer, ${percent} percent of the session complete`}
+      >
+        <span className="font-display text-[104px] font-light leading-none tracking-[-0.02em] tabular-nums">
+          {formatClock(p.remainingMs)}
+        </span>
+        <span className="text-sm text-muted-foreground">{subtitle}</span>
+      </TimerRing>
+
+      <div className="flex items-center gap-4">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Reset session"
+          disabled={idle}
+          onClick={p.reset}
+          className="size-12 rounded-full bg-card"
+        >
+          <Icon name="reset" size={20} />
+        </Button>
+
+        <Button
+          disabled={!p.ready}
+          onClick={onPrimary}
+          className="h-14 rounded-full px-10 text-base font-semibold"
+        >
+          {primaryLabel}
+        </Button>
+
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={p.kind === "focus" ? "Skip to break" : "Skip break"}
+          disabled={idle}
+          onClick={p.skip}
+          className="size-12 rounded-full bg-card"
+        >
+          <Icon name="skip" size={20} />
+        </Button>
+      </div>
+
+      {p.error && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          {p.error}
+        </p>
+      )}
+    </div>
+  );
+}

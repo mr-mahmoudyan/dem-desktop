@@ -23,3 +23,31 @@ export interface NewTask {
   important?: boolean;
   urgent?: boolean;
 }
+
+export type SessionKind = "focus" | "short_break" | "long_break";
+export type SessionOutcome = "completed" | "stopped";
+
+export interface Session {
+  id: string;
+  taskId: string | null;
+  kind: SessionKind;
+  plannedSeconds: number;
+  startedAt: number; // Unix ms
+  endsAt: number; // absolute end time (Unix ms); meaningful while running
+  pausedRemainingMs: number | null; // set while paused
+  endedAt: number | null;
+  outcome: SessionOutcome | null;
+  focusedMs: number; // time actually spent, excluding pauses
+}
+
+export interface NewSession {
+  kind: SessionKind;
+  plannedSeconds: number;
+  taskId?: string | null;
+}
+
+export interface PomodoroState {
+  active: Session | null;
+  lastEnded: Session | null;
+  cycleFocusCount: number; // completed focus sessions since the last long break
+}

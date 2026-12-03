@@ -7,6 +7,7 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         // keep any `.plugin(...)` lines your template had here
         .setup(|app| {
@@ -21,6 +22,11 @@ pub fn run() {
             commands::tasks::task_list,
             commands::tasks::task_set_status,
             commands::tasks::task_delete,
+            commands::sessions::pomodoro_state,
+            commands::sessions::session_start,
+            commands::sessions::session_pause,
+            commands::sessions::session_resume,
+            commands::sessions::session_finish,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DEM");

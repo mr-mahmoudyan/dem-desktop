@@ -1,4 +1,5 @@
 pub mod migrations;
+pub mod sessions;
 pub mod tasks;
 
 use std::{
