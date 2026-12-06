@@ -51,3 +51,41 @@ export interface PomodoroState {
   lastEnded: Session | null;
   cycleFocusCount: number; // completed focus sessions since the last long break
 }
+
+export interface Project {
+  id: string;
+  title: string;
+  createdAt: number;
+}
+
+export interface NewProject {
+  title: string;
+}
+
+export interface FocusStatsQuery {
+  projectId: string | null;
+  sinceToday: number; // Unix ms, local midnight
+  sinceWeek: number; // Unix ms, local Monday midnight
+  sinceMonth: number; // Unix ms, local midnight on the 1st
+}
+
+export interface FocusStats {
+  todayMs: number;
+  weekMs: number;
+  monthMs: number;
+  projectMs: number;
+  taskMs: Record<string, number>; // focus time per task of the project
+}
+
+export type TimerStatus = "idle" | "running" | "paused";
+
+/** What the tray and the floating timer need to know about the timer. */
+export interface TimerSnapshot {
+  status: TimerStatus;
+  kind: SessionKind;
+  endsAt: number; // absolute end time (Unix ms), used while running
+  remainingMs: number; // time left while paused or idle
+  title: string | null; // task being worked on
+}
+
+export type TimerCommand = "toggle" | "skip";

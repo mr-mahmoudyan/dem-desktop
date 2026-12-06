@@ -1,9 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router";
-import { SettingsPage } from "@/features/settings/SettingsPage";
 import { AppLayout } from "./AppLayout";
 import { PlaceholderPage } from "./PlaceholderPage";
 import { ROUTES } from "./routes";
-import { PomodoroPage } from "@/features/pomodoro/PomodoroPage";
 
 const rel = (path: string) => path.slice(1); // "/inbox" -> "inbox"
 
@@ -21,13 +19,25 @@ export const router = createBrowserRouter([
       { path: rel(ROUTES.maybe), element: <PlaceholderPage title="Maybe one day" /> },
       { path: rel(ROUTES.reference), element: <PlaceholderPage title="Reference" /> },
       { path: rel(ROUTES.calender), element: <PlaceholderPage title="Calender" /> },
-      { path: rel(ROUTES.pomodoro), element: <PomodoroPage /> },
+      {
+        path: rel(ROUTES.pomodoro),
+        lazy: async () => {
+          const { PomodoroPage } = await import("@/features/pomodoro/PomodoroPage");
+          return { Component: PomodoroPage };
+        },
+      },
       { path: rel(ROUTES.habits), element: <PlaceholderPage title="Habits" /> },
       { path: rel(ROUTES.review), element: <PlaceholderPage title="Review" /> },
       { path: rel(ROUTES.reports), element: <PlaceholderPage title="Reports" /> },
       { path: rel(ROUTES.trash), element: <PlaceholderPage title="Trash" /> },
       { path: rel(ROUTES.profile), element: <PlaceholderPage title="Profile" /> },
-      { path: rel(ROUTES.settings), element: <SettingsPage /> },
+      {
+        path: rel(ROUTES.settings),
+        lazy: async () => {
+          const { SettingsPage } = await import("@/features/settings/SettingsPage");
+          return { Component: SettingsPage };
+        },
+      },
       { path: "*", element: <PlaceholderPage title="Page not found" /> },
     ],
   },

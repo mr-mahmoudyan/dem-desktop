@@ -9,6 +9,7 @@ import {
 import { formatClock, progress } from "@/core/pomodoro/cycle";
 import type { SessionKind } from "@/core/types";
 import { cn } from "@/lib/utils";
+import { PomodoroPanel } from "@/features/pomodoro/PomodoroPanel";
 import { usePomodoro } from "@/features/pomodoro/PomodoroProvider";
 
 const KINDS: SessionKind[] = ["focus", "short_break", "long_break"];
@@ -71,92 +72,106 @@ export function PomodoroPage() {
   const onPrimary = idle ? p.start : p.running ? p.pause : p.resume;
 
   return (
-    <div className="flex min-h-full flex-col items-center gap-7 px-6 py-8">
-      <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">
-        <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">
-          Working on
-        </span>
-        <span className="text-xl font-medium text-muted-foreground">
-          No task selected
-        </span>
+    <div className="flex min-h-full">
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-7 px-6 py-8">
+        <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">
+          <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">
+            Working on
+          </span>
+          <span
+            className={cn(
+              "max-w-full truncate text-xl font-medium",
+              !p.target.taskTitle && "text-muted-foreground",
+            )}
+          >
+            {p.target.taskTitle ?? "No task selected"}
+          </span>
+          {p.target.taskTitle && p.target.projectTitle && (
+            <span className="max-w-full truncate text-sm text-muted-foreground">
+              {p.target.projectTitle}
+            </span>
+          )}
+        </div>
+
+        <div
+          role="group"
+          aria-label="Session type"
+          className="flex gap-1 rounded-full bg-secondary p-1"
+        >
+          {KINDS.map((kind) => {
+            const selected = p.kind === kind;
+            return (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={selected}
+                disabled={!idle}
+                onClick={() => p.selectKind(kind)}
+                className={cn(
+                  "min-h-11 rounded-full border px-5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  selected
+                    ? "border-border bg-card font-semibold text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
+                  !idle && !selected && "opacity-50",
+                  !idle && "cursor-default",
+                )}
+              >
+                {KIND_LABEL[kind]} · {DURATION_SECONDS[kind] / 60}
+              </button>
+            );
+          })}
+        </div>
+
+        <TimerRing
+          fraction={fraction}
+          label={`${KIND_LABEL[p.kind]} timer, ${percent} percent of the session complete`}
+        >
+          <span className="font-display text-[104px] font-light leading-none tracking-[-0.02em] tabular-nums">
+            {formatClock(p.remainingMs)}
+          </span>
+          <span className="text-sm text-muted-foreground">{subtitle}</span>
+        </TimerRing>
+
+        <div className="flex items-center gap-4">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Reset session"
+            disabled={idle}
+            onClick={p.reset}
+            className="size-12 rounded-full bg-card"
+          >
+            <Icon name="reset" size={20} />
+          </Button>
+
+          <Button
+            disabled={!p.ready}
+            onClick={onPrimary}
+            className="h-14 rounded-full px-10 text-base font-semibold"
+          >
+            {primaryLabel}
+          </Button>
+
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={p.kind === "focus" ? "Skip to break" : "Skip break"}
+            disabled={idle}
+            onClick={p.skip}
+            className="size-12 rounded-full bg-card"
+          >
+            <Icon name="skip" size={20} />
+          </Button>
+        </div>
+
+        {p.error && (
+          <p role="alert" className="text-sm text-muted-foreground">
+            {p.error}
+          </p>
+        )}
       </div>
 
-      <div
-        role="group"
-        aria-label="Session type"
-        className="flex gap-1 rounded-full bg-secondary p-1"
-      >
-        {KINDS.map((kind) => {
-          const selected = p.kind === kind;
-          return (
-            <button
-              key={kind}
-              type="button"
-              aria-pressed={selected}
-              disabled={!idle}
-              onClick={() => p.selectKind(kind)}
-              className={cn(
-                "min-h-11 rounded-full border px-5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                selected
-                  ? "border-border bg-card font-semibold text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-                !idle && !selected && "opacity-50",
-                !idle && "cursor-default",
-              )}
-            >
-              {KIND_LABEL[kind]} · {DURATION_SECONDS[kind] / 60}
-            </button>
-          );
-        })}
-      </div>
-
-      <TimerRing
-        fraction={fraction}
-        label={`${KIND_LABEL[p.kind]} timer, ${percent} percent of the session complete`}
-      >
-        <span className="font-display text-[104px] font-light leading-none tracking-[-0.02em] tabular-nums">
-          {formatClock(p.remainingMs)}
-        </span>
-        <span className="text-sm text-muted-foreground">{subtitle}</span>
-      </TimerRing>
-
-      <div className="flex items-center gap-4">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Reset session"
-          disabled={idle}
-          onClick={p.reset}
-          className="size-12 rounded-full bg-card"
-        >
-          <Icon name="reset" size={20} />
-        </Button>
-
-        <Button
-          disabled={!p.ready}
-          onClick={onPrimary}
-          className="h-14 rounded-full px-10 text-base font-semibold"
-        >
-          {primaryLabel}
-        </Button>
-
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={p.kind === "focus" ? "Skip to break" : "Skip break"}
-          disabled={idle}
-          onClick={p.skip}
-          className="size-12 rounded-full bg-card"
-        >
-          <Icon name="skip" size={20} />
-        </Button>
-      </div>
-
-      {p.error && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          {p.error}
-        </p>
-      )}
+      <PomodoroPanel />
     </div>
   );
 }

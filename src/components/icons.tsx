@@ -67,6 +67,13 @@ const PATHS = {
   ),
   reset: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" />,
   skip: <path d="M6 6l9 6-9 6zM19 6v12" />,
+  play: <path d="M7 4v16l13-8z" />,
+  pause: (
+    <>
+      <path d="M6 5h4v14H6z" />
+      <path d="M14 5h4v14h-4z" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;

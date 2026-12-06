@@ -1,0 +1,329 @@
+//! The system tray icon, its menu, and the always-on-top floating timer.
+//!
+//! The timer itself lives in the UI (it needs the database and the page
+//! logic). It publishes a small snapshot here; this module only displays it,
+//! counts the seconds from the stored end time, and forwards menu clicks back
+//! to the UI as `timer-command` events.
+//!
+//! Linux note: tray icons cannot receive clicks, only show a menu, and whether
+//! the text next to the icon is displayed depends on the desktop environment.
+//! The menu's first line always shows the time.
+
+use std::{sync::Mutex, thread, time::Duration};
+
+use serde::{Deserialize, Serialize};
+use tauri::{
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder,
+    image::Image,
+    menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
+    tray::{TrayIcon, TrayIconBuilder},
+};
+
+use crate::db::{now_ms, sessions::SessionKind};
+use crate::error::AppError;
+
+pub const MAIN: &str = "main";
+pub const MINI: &str = "mini";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TimerStatus {
+    #[default]
+    Idle,
+    Running,
+    Paused,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimerSnapshot {
+    pub status: TimerStatus,
+    pub kind: SessionKind,
+    /// Absolute end time (Unix ms); used while running.
+    pub ends_at: i64,
+    /// Time left while paused or idle.
+    pub remaining_ms: i64,
+    /// Name of the task being worked on, if any.
+    pub title: Option<String>,
+}
+
+impl Default for TimerSnapshot {
+    fn default() -> Self {
+        Self {
+            status: TimerStatus::Idle,
+            kind: SessionKind::Focus,
+            ends_at: 0,
+            remaining_ms: 0,
+            title: None,
+        }
+    }
+}
+
+impl TimerSnapshot {
+    fn remaining(&self, now: i64) -> i64 {
+        match self.status {
+            TimerStatus::Running => (self.ends_at - now).max(0),
+            _ => self.remaining_ms.max(0),
+        }
+    }
+}
+
+pub struct Tray {
+    snapshot: Mutex<TimerSnapshot>,
+    icon: TrayIcon,
+    status: MenuItem<tauri::Wry>,
+    toggle: MenuItem<tauri::Wry>,
+    skip: MenuItem<tauri::Wry>,
+    idle_image: Image<'static>,
+    paused_image: Image<'static>,
+}
+
+fn clock(ms: i64) -> String {
+    let seconds = (ms.max(0) + 999) / 1000;
+    format!("{:02}:{:02}", seconds / 60, seconds % 60)
+}
+
+fn kind_label(kind: SessionKind) -> &'static str {
+    match kind {
+        SessionKind::Focus => "Focus",
+        SessionKind::ShortBreak => "Short break",
+        SessionKind::LongBreak => "Long break",
+    }
+}
+
+fn shorten(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let cut: String = text.chars().take(max - 1).collect();
+    format!("{cut}…")
+}
+
+/// True while a session is running or paused: closing the window must then
+/// keep the app alive.
+pub fn timer_is_active(app: &AppHandle) -> bool {
+    app.try_state::<Tray>()
+        .and_then(|tray| {
+            tray.snapshot
+                .lock()
+                .ok()
+                .map(|s| s.status != TimerStatus::Idle)
+        })
+        .unwrap_or(false)
+}
+
+pub fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(MAIN) {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+    if let Some(mini) = app.get_webview_window(MINI) {
+        let _ = mini.hide();
+    }
+}
+
+pub fn show_mini(app: &AppHandle) {
+    if let Some(mini) = app.get_webview_window(MINI) {
+        let _ = mini.show();
+    }
+}
+
+fn toggle_mini(app: &AppHandle) {
+    if let Some(mini) = app.get_webview_window(MINI) {
+        if mini.is_visible().unwrap_or(false) {
+            let _ = mini.hide();
+        } else {
+            let _ = mini.show();
+        }
+    }
+}
+
+/// The floating timer: a small borderless window that stays on top. It loads
+/// the same app with `?window=mini`, which renders only the timer pill.
+fn create_mini(app: &tauri::App) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, MINI, WebviewUrl::App("index.html?window=mini".into()))
+        .title("DEM timer")
+        .inner_size(168.0, 56.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .resizable(false)
+        .skip_taskbar(true)
+        .visible(false)
+        .build()?;
+    Ok(())
+}
+
+fn on_menu_event(app: &AppHandle, event: MenuEvent) {
+    match event.id().as_ref() {
+        "toggle" => {
+            let _ = app.emit("timer-command", "toggle");
+        }
+        "skip" => {
+            let _ = app.emit("timer-command", "skip");
+        }
+        "float" => toggle_mini(app),
+        "open" => show_main(app),
+        "quit" => app.exit(0),
+        _ => {}
+    }
+}
+
+pub fn setup(app: &tauri::App) -> tauri::Result<()> {
+    create_mini(app)?;
+
+    let handle = app.handle();
+    let status = MenuItem::with_id(handle, "status", "DEM · Ready", false, None::<&str>)?;
+    let toggle = MenuItem::with_id(handle, "toggle", "Start", true, None::<&str>)?;
+    let skip = MenuItem::with_id(handle, "skip", "Skip", false, None::<&str>)?;
+    let float = MenuItem::with_id(handle, "float", "Floating timer", true, None::<&str>)?;
+    let open = MenuItem::with_id(handle, "open", "Open DEM", true, None::<&str>)?;
+    let quit = MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?;
+    let line_a = PredefinedMenuItem::separator(handle)?;
+    let line_b = PredefinedMenuItem::separator(handle)?;
+    let menu = Menu::with_items(
+        handle,
+        &[
+            &status, &line_a, &toggle, &skip, &line_b, &float, &open, &quit,
+        ],
+    )?;
+
+    let idle_image = Image::from_bytes(include_bytes!("../icons/tray/idle.png"))?;
+    let paused_image = Image::from_bytes(include_bytes!("../icons/tray/paused.png"))?;
+
+    let icon = TrayIconBuilder::with_id("timer")
+        .icon(idle_image.clone())
+        .menu(&menu)
+        .show_menu_on_left_click(true)
+        .on_menu_event(on_menu_event)
+        .build(app)?;
+
+    app.manage(Tray {
+        snapshot: Mutex::new(TimerSnapshot::default()),
+        icon,
+        status,
+        toggle,
+        skip,
+        idle_image,
+        paused_image,
+    });
+
+    // Update the countdown text once a second, counting from the end time, so
+    // it stays right even if the window is hidden.
+    let ticker = handle.clone();
+    thread::spawn(move || {
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            refresh_text(&ticker);
+        }
+    });
+    Ok(())
+}
+
+fn refresh_text(app: &AppHandle) {
+    let Some(tray) = app.try_state::<Tray>() else {
+        return;
+    };
+    let Ok(guard) = tray.snapshot.lock() else {
+        return;
+    };
+    let snap = guard.clone();
+    drop(guard);
+
+    let time = clock(snap.remaining(now_ms()));
+    let label = kind_label(snap.kind);
+    let task = snap
+        .title
+        .as_deref()
+        .filter(|t| snap.kind == SessionKind::Focus && !t.is_empty())
+        .map(|t| format!(" · {}", shorten(t, 26)))
+        .unwrap_or_default();
+
+    let (title, line) = match snap.status {
+        TimerStatus::Idle => (None, "DEM · Ready".to_string()),
+        TimerStatus::Running => {
+            let short = if snap.kind == SessionKind::Focus {
+                time.clone()
+            } else {
+                format!("{label} {time}")
+            };
+            (Some(short), format!("{label} · {time}{task}"))
+        }
+        TimerStatus::Paused => (Some(time.clone()), format!("Paused · {time}{task}")),
+    };
+
+    let _ = tray.icon.set_title(title.as_deref());
+    let _ = tray.status.set_text(line);
+}
+
+fn apply_snapshot(app: &AppHandle, tray: &Tray, snap: &TimerSnapshot) {
+    let image = if snap.status == TimerStatus::Paused {
+        tray.paused_image.clone()
+    } else {
+        tray.idle_image.clone()
+    };
+    let _ = tray.icon.set_icon(Some(image));
+
+    let toggle_text = match snap.status {
+        TimerStatus::Idle => "Start",
+        TimerStatus::Running => "Pause",
+        TimerStatus::Paused => "Resume",
+    };
+    let _ = tray.toggle.set_text(toggle_text);
+    let _ = tray.skip.set_enabled(snap.status != TimerStatus::Idle);
+
+    refresh_text(app);
+}
+
+/// Called by the UI whenever the timer changes (start, pause, resume, end...).
+#[tauri::command]
+pub fn timer_snapshot(
+    app: AppHandle,
+    tray: State<'_, Tray>,
+    snapshot: TimerSnapshot,
+) -> Result<(), AppError> {
+    *tray.snapshot.lock().map_err(|_| AppError::Internal)? = snapshot.clone();
+    apply_snapshot(&app, &tray, &snapshot);
+    app.emit("timer-snapshot", &snapshot)
+        .map_err(|_| AppError::Internal)?;
+    Ok(())
+}
+
+/// The floating timer asks for the current state when it opens.
+#[tauri::command]
+pub fn timer_snapshot_get(tray: State<'_, Tray>) -> Result<TimerSnapshot, AppError> {
+    let snapshot = tray.snapshot.lock().map_err(|_| AppError::Internal)?;
+    Ok(snapshot.clone())
+}
+
+#[tauri::command]
+pub fn show_main_window(app: AppHandle) {
+    show_main(&app);
+}
+
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
+pub fn set_floating_visible(app: AppHandle, visible: bool) -> Result<(), String> {
+    let window = app
+        .get_webview_window(MINI)
+        .ok_or_else(|| "Window unavailable".to_string())?;
+    if visible {
+        window
+            .show()
+            .map_err(|_| "Could not show window".to_string())?;
+        window
+            .set_always_on_top(true)
+            .map_err(|_| "Could not pin window".to_string())?;
+    } else {
+        window
+            .hide()
+            .map_err(|_| "Could not hide window".to_string())?;
+    }
+    Ok(())
+}

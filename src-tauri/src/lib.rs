@@ -1,33 +1,83 @@
 mod commands;
 mod db;
 mod error;
+mod chime;
+mod session_guard;
+mod session_watch;
+mod tray;
+
+use std::sync::Arc;
 
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+
+    // Starting DEM a second time just brings the first window back. It must be
+    // the first plugin. This also rescues a hidden window on desktops without
+    // tray support.
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::show_main(app);
+        }));
+    }
+
+    builder
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_opener::init())
-        // keep any `.plugin(...)` lines your template had here
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            let database = db::Db::open(&dir.join("dem.db"))?;
-            app.manage(database);
+            let database = Arc::new(db::Db::open(&dir.join("dem.db"))?);
+            app.manage(database.clone());
+            session_watch::start(app.handle().clone(), database.clone());
+
+            tray::setup(app)?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() != tray::MAIN {
+                return;
+            }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                if tray::timer_is_active(app) {
+                    // A session is running: keep it going in the background.
+                    api.prevent_close();
+                    let _ = window.hide();
+                    tray::show_mini(app);
+                } else {
+                    app.exit(0);
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::tasks::task_create,
             commands::tasks::task_list,
+            commands::tasks::task_list_for_project,
             commands::tasks::task_set_status,
             commands::tasks::task_delete,
+            commands::projects::project_create,
+            commands::projects::project_list,
             commands::sessions::pomodoro_state,
             commands::sessions::session_start,
             commands::sessions::session_pause,
             commands::sessions::session_resume,
             commands::sessions::session_finish,
+            commands::stats::focus_stats,
+            tray::timer_snapshot,
+            tray::timer_snapshot_get,
+            tray::show_main_window,
+            tray::quit_app,
+            tray::set_floating_visible,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running DEM");
+        .build(tauri::generate_context!())
+        .expect("error while running DEM")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                let store = app.state::<Arc<db::Db>>();
+                session_watch::freeze_on_quit(store.as_ref());
+            }
+        });
 }

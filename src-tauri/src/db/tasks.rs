@@ -4,7 +4,7 @@ use rusqlite::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{new_id, now_ms};
+use super::{new_id, now_ms, projects};
 use crate::error::AppError;
 
 const MAX_TITLE_CHARS: usize = 500;
@@ -139,6 +139,9 @@ pub fn create(conn: &Connection, input: NewTask) -> Result<Task, AppError> {
     if let Some(date) = &input.due_date {
         validate_date(date)?;
     }
+    if let Some(project_id) = &input.project_id {
+        projects::get(conn, project_id)?; // NotFound if the project does not exist
+    }
 
     let id = new_id();
     let now = now_ms();
@@ -169,6 +172,18 @@ pub fn list(conn: &Connection, status: Option<TaskStatus>) -> Result<Vec<Task>, 
          ORDER BY created_at DESC, id DESC"
     ))?;
     let rows = stmt.query_map([status], from_row)?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+/// Open tasks of a project (everything not done), oldest first so they keep
+/// the order they were added in.
+pub fn list_for_project(conn: &Connection, project_id: &str) -> Result<Vec<Task>, AppError> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM task
+         WHERE deleted_at IS NULL AND project_id = ?1 AND status != 'done'
+         ORDER BY created_at ASC, id ASC"
+    ))?;
+    let rows = stmt.query_map([project_id], from_row)?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
@@ -295,6 +310,45 @@ mod tests {
     }
 
     #[test]
+    fn project_tasks_are_listed_oldest_first_without_done_ones() {
+        use crate::db::projects::{self, NewProject};
+        let db = Db::open_in_memory().unwrap();
+        db.with(|c| {
+            let p = projects::create(
+                c,
+                NewProject {
+                    title: "DEM".into(),
+                },
+            )?;
+            let mut first = new_task("First");
+            first.project_id = Some(p.id.clone());
+            let mut second = new_task("Second");
+            second.project_id = Some(p.id.clone());
+            let mut done = new_task("Finished");
+            done.project_id = Some(p.id.clone());
+
+            let a = create(c, first)?;
+            let b = create(c, second)?;
+            let d = create(c, done)?;
+            create(c, new_task("Not in the project"))?;
+            set_status(c, &d.id, TaskStatus::Done)?;
+
+            let listed = list_for_project(c, &p.id)?;
+            assert_eq!(
+                listed.iter().map(|t| &t.id).collect::<Vec<_>>(),
+                vec![&a.id, &b.id]
+            );
+
+            // A task cannot point at a project that does not exist.
+            let mut orphan = new_task("Orphan");
+            orphan.project_id = Some("missing".into());
+            assert!(matches!(create(c, orphan), Err(AppError::NotFound)));
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
     fn status_filter_works() {
         let db = Db::open_in_memory().unwrap();
         db.with(|c| {
@@ -317,7 +371,6 @@ mod json_shape {
     use super::*;
     use crate::db::Db;
 
-    /// Guards the contract with the TypeScript types in src/core/types.ts.
     #[test]
     fn matches_the_typescript_contract() {
         let input: NewTask =
@@ -345,5 +398,9 @@ mod json_shape {
             assert!(v.get(key).is_some(), "missing {key}");
         }
         assert_eq!(v["status"], "next");
+        assert_eq!(
+            serde_json::from_str::<Option<TaskStatus>>("\"done\"").unwrap(),
+            Some(TaskStatus::Done)
+        );
     }
 }

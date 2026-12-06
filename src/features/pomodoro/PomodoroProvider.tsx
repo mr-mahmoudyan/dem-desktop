@@ -19,8 +19,20 @@ import {
   sessionNumber,
   suggestedKind,
 } from "@/core/pomodoro/cycle";
-import type { PomodoroState, Session, SessionKind } from "@/core/types";
-import { notify, playChime, repos, unlockAudio } from "@/platform";
+import type {
+  PomodoroState,
+  Session,
+  SessionKind,
+  TimerSnapshot,
+} from "@/core/types";
+import {
+  notify,
+  playChime,
+  repos,
+  timerBridge,
+  unlockAudio,
+} from "@/platform";
+import { loadTarget, saveTarget, type FocusTarget } from "./focusTarget";
 
 export interface PomodoroApi {
   ready: boolean;
@@ -32,6 +44,11 @@ export interface PomodoroApi {
   remainingMs: number;
   plannedMs: number;
   sessionNumber: number;
+  /** Id of the most recently finished session; changes when one ends. */
+  lastEndedId: string | null;
+  /** The project and task the next focus session counts toward. */
+  target: FocusTarget;
+  setTarget: (target: FocusTarget) => void;
   error: string | null;
   selectKind: (kind: SessionKind) => void;
   start: () => Promise<void>;
@@ -61,18 +78,27 @@ function announcement(finished: SessionKind, next: SessionKind): [string, string
 
 /**
  * Owns the timer for the whole app, so a session keeps ticking, and ends with
- * a sound and a notification, even while another page is open.
- * The database is the source of truth: it stores the absolute end time.
+ * a sound and a notification, even while another page is open or the window
+ * is hidden. The database is the source of truth: it stores the absolute end
+ * time. The tray icon and the floating timer mirror this state.
  */
 export function PomodoroProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PomodoroState | null>(null);
   const [selected, setSelected] = useState<SessionKind>("focus");
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  const [target, setTargetState] = useState<FocusTarget>(loadTarget);
   const completing = useRef(false);
+  const targetRef = useRef(target);
+  targetRef.current = target;
 
   const active = state?.active ?? null;
   const running = active !== null && active.pausedRemainingMs === null;
+
+  const setTarget = useCallback((next: FocusTarget) => {
+    setTargetState(next);
+    saveTarget(next);
+  }, []);
 
   const refresh = useCallback(async () => {
     const fresh = await repos.sessions.state();
@@ -112,6 +138,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       await repos.sessions.start({
         kind,
         plannedSeconds: DURATION_SECONDS[kind],
+        taskId: kind === "focus" ? targetRef.current.taskId : null,
       });
       await refresh();
     },
@@ -214,9 +241,53 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
   const plannedMs =
     (active ? active.plannedSeconds : DURATION_SECONDS[selected]) * 1000;
 
+  // Mirror the timer to the tray icon and the floating timer.
+  const snapshot = useMemo<TimerSnapshot>(
+    () => ({
+      status: active ? (running ? "running" : "paused") : "idle",
+      kind,
+      endsAt: active?.endsAt ?? 0,
+      remainingMs: active
+        ? (active.pausedRemainingMs ?? 0)
+        : DURATION_SECONDS[selected] * 1000,
+      title: kind === "focus" ? target.taskTitle : null,
+    }),
+    [active, running, kind, selected, target.taskTitle],
+  );
+  const ready = state !== null;
+  useEffect(() => {
+    if (ready) void timerBridge.publish(snapshot).catch(() => undefined);
+  }, [ready, snapshot]);
+
+  // Commands from the tray menu and the floating timer.
+  const actions = useRef({ idle: true, running: false, start, pause, resume, skip });
+  actions.current = { idle: active === null, running, start, pause, resume, skip };
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    timerBridge
+      .onCommand((command) => {
+        const a = actions.current;
+        if (command === "skip") {
+          if (!a.idle) void a.skip();
+        } else if (a.idle) void a.start();
+        else if (a.running) void a.pause();
+        else void a.resume();
+      })
+      .then((stop) => {
+        if (cancelled) stop();
+        else unlisten = stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
   const value = useMemo<PomodoroApi>(
     () => ({
-      ready: state !== null,
+      ready,
       active,
       kind,
       running,
@@ -224,6 +295,9 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       remainingMs: remaining,
       plannedMs,
       sessionNumber: sessionNumber(state?.cycleFocusCount ?? 0),
+      lastEndedId: state?.lastEnded?.id ?? null,
+      target,
+      setTarget,
       error,
       selectKind,
       start,
@@ -232,7 +306,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       reset,
       skip,
     }),
-    [state, active, kind, running, remaining, plannedMs, error, selectKind, start, pause, resume, reset, skip],
+    [ready, state, active, kind, running, remaining, plannedMs, target, setTarget, error, selectKind, start, pause, resume, reset, skip],
   );
 
   return (

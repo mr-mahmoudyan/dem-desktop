@@ -10,16 +10,14 @@ const MIGRATIONS: &[&str] = &[
 
 pub fn run(conn: &mut Connection) -> Result<(), AppError> {
     let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    let current = usize::try_from(current)
-        .map_err(|_| AppError::Invalid("invalid database migration version".into()))?;
 
-    if current > MIGRATIONS.len() {
+    if current < 0 || current as usize > MIGRATIONS.len() {
         return Err(AppError::Invalid(
             "this database was created by a newer version of DEM".into(),
         ));
     }
 
-    for (index, sql) in MIGRATIONS.iter().enumerate().skip(current) {
+    for (index, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
         let tx = conn.transaction()?;
         tx.execute_batch(sql)?;
         tx.execute_batch(&format!("PRAGMA user_version = {}", index + 1))?;

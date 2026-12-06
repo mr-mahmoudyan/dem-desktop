@@ -1,3 +1,5 @@
+import { NavLink } from "react-router";
+
 export function PlaceholderPage({ title }: { title: string }) {
   return (
     <div className="flex h-full items-center justify-center p-8">
@@ -44,12 +46,12 @@ export function PlaceholderPage({ title }: { title: string }) {
           stay focused in the meantime.
         </p>
 
-        <a
-          href="/pomodoro"
+        <NavLink
+          to="/pomodoro"
           className="mt-[2px] flex h-11 items-center justify-center rounded-full bg-[#1B1D22] px-6 pb-0.5 text-[15px] font-semibold text-[#FBFAF7] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B1D22] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBFAF7] dark:bg-[#FBFAF7] dark:text-[#1B1D22] dark:focus-visible:ring-[#FBFAF7] dark:focus-visible:ring-offset-[#171717]"
         >
           Go to Pomodoro
-        </a>
+        </NavLink>
       </div>
     </div>
   );

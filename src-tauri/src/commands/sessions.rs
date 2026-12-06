@@ -1,35 +1,35 @@
 use tauri::State;
+use std::sync::Arc;
 
 use crate::db::{
-    now_ms,
+    Db, now_ms,
     sessions::{self, NewSession, PomodoroState, Session, SessionOutcome},
-    Db,
 };
 use crate::error::AppError;
 
 #[tauri::command]
-pub async fn pomodoro_state(db: State<'_, Db>) -> Result<PomodoroState, AppError> {
+pub async fn pomodoro_state(db: State<'_, Arc<Db>>) -> Result<PomodoroState, AppError> {
     db.with(|c| sessions::state(c, now_ms()))
 }
 
 #[tauri::command]
-pub async fn session_start(db: State<'_, Db>, input: NewSession) -> Result<Session, AppError> {
+pub async fn session_start(db: State<'_, Arc<Db>>, input: NewSession) -> Result<Session, AppError> {
     db.with(|c| sessions::start(c, input, now_ms()))
 }
 
 #[tauri::command]
-pub async fn session_pause(db: State<'_, Db>, id: String) -> Result<Session, AppError> {
+pub async fn session_pause(db: State<'_, Arc<Db>>, id: String) -> Result<Session, AppError> {
     db.with(|c| sessions::pause(c, &id, now_ms()))
 }
 
 #[tauri::command]
-pub async fn session_resume(db: State<'_, Db>, id: String) -> Result<Session, AppError> {
+pub async fn session_resume(db: State<'_, Arc<Db>>, id: String) -> Result<Session, AppError> {
     db.with(|c| sessions::resume(c, &id, now_ms()))
 }
 
 #[tauri::command]
 pub async fn session_finish(
-    db: State<'_, Db>,
+    db: State<'_, Arc<Db>>,
     id: String,
     outcome: SessionOutcome,
 ) -> Result<Session, AppError> {

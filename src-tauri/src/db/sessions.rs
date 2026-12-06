@@ -1,7 +1,6 @@
 use rusqlite::{
-    params,
+    Connection, OptionalExtension, Row, ToSql, params,
     types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef},
-    Connection, OptionalExtension, Row, ToSql,
 };
 use serde::{Deserialize, Serialize};
 
@@ -284,7 +283,7 @@ pub fn state(conn: &Connection, now: i64) -> Result<PomodoroState, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{tasks::NewTask, Db};
+    use crate::db::{Db, tasks::NewTask};
 
     const T0: i64 = 1_000_000;
     const MIN: i64 = 60_000;
@@ -323,7 +322,10 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         db.with(|c| {
             start(c, focus(60), T0)?;
-            assert!(matches!(start(c, focus(60), T0 + 1), Err(AppError::Invalid(_))));
+            assert!(matches!(
+                start(c, focus(60), T0 + 1),
+                Err(AppError::Invalid(_))
+            ));
             Ok(())
         })
         .unwrap();
@@ -419,7 +421,11 @@ mod tests {
 
             let lb = start(
                 c,
-                NewSession { kind: SessionKind::LongBreak, planned_seconds: 60, task_id: None },
+                NewSession {
+                    kind: SessionKind::LongBreak,
+                    planned_seconds: 60,
+                    task_id: None,
+                },
                 t,
             )?;
             // Skipping the long break still closes the cycle.
@@ -437,7 +443,10 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         db.with(|c| {
             assert!(matches!(start(c, focus(0), T0), Err(AppError::Invalid(_))));
-            assert!(matches!(start(c, focus(99 * 3600), T0), Err(AppError::Invalid(_))));
+            assert!(matches!(
+                start(c, focus(99 * 3600), T0),
+                Err(AppError::Invalid(_))
+            ));
 
             let mut with_task = focus(60);
             with_task.task_id = Some("missing".into());
@@ -465,10 +474,9 @@ mod tests {
 
     #[test]
     fn matches_the_typescript_contract() {
-        let input: NewSession = serde_json::from_str(
-            r#"{"kind":"short_break","plannedSeconds":300,"taskId":null}"#,
-        )
-        .unwrap();
+        let input: NewSession =
+            serde_json::from_str(r#"{"kind":"short_break","plannedSeconds":300,"taskId":null}"#)
+                .unwrap();
         assert_eq!(input.kind, SessionKind::ShortBreak);
 
         let db = Db::open_in_memory().unwrap();
@@ -482,8 +490,16 @@ mod tests {
         assert!(v.get("lastEnded").is_some() && v.get("cycleFocusCount").is_some());
         let a = &v["active"];
         for key in [
-            "id", "taskId", "kind", "plannedSeconds", "startedAt", "endsAt",
-            "pausedRemainingMs", "endedAt", "outcome", "focusedMs",
+            "id",
+            "taskId",
+            "kind",
+            "plannedSeconds",
+            "startedAt",
+            "endsAt",
+            "pausedRemainingMs",
+            "endedAt",
+            "outcome",
+            "focusedMs",
         ] {
             assert!(a.get(key).is_some(), "missing {key}");
         }

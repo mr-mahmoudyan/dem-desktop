@@ -1,5 +1,7 @@
 pub mod migrations;
+pub mod projects;
 pub mod sessions;
+pub mod stats;
 pub mod tasks;
 
 use std::{
@@ -11,6 +13,8 @@ use std::{
 use rusqlite::Connection;
 
 use crate::error::AppError;
+use crate::session_guard::RunningSession;
+use crate::session_watch::SessionStore;
 
 /// The single SQLite connection, shared behind a mutex. Queries here are tiny,
 /// so one connection in WAL mode is plenty for a personal app.
@@ -57,4 +61,57 @@ pub fn now_ms() -> i64 {
 /// Time-ordered UUID (v7), generated on the client so records can sync later.
 pub fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
+}
+
+impl SessionStore for Db {
+    fn running(&self) -> Option<RunningSession> {
+        let now = now_ms();
+        self.with(|conn| {
+            let session = sessions::active(conn, now)?;
+            Ok(session
+                .filter(|session| session.paused_remaining_ms.is_none())
+                .map(|session| RunningSession {
+                    id: session.id,
+                    end_at: session.ends_at,
+                }))
+        })
+        .unwrap_or(None)
+    }
+
+    fn freeze(&self, id: &str, remaining_ms: i64, _now: i64) {
+        let _ = self.with(|conn| {
+            conn.execute(
+                "UPDATE focus_session
+                 SET paused_remaining_ms = ?1
+                 WHERE id = ?2 AND ended_at IS NULL",
+                rusqlite::params![remaining_ms, id],
+            )?;
+            Ok(())
+        });
+    }
+
+    fn heartbeat(&self) -> Option<i64> {
+        self.with(|conn| {
+            let value = conn
+                .query_row(
+                    "SELECT value FROM setting WHERE key = 'app.heartbeat'",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .ok();
+            Ok(value.and_then(|value| value.parse::<i64>().ok()))
+        })
+        .unwrap_or(None)
+    }
+
+    fn touch_heartbeat(&self, now: i64) {
+        let _ = self.with(|conn| {
+            conn.execute(
+                "INSERT INTO setting(key, value) VALUES('app.heartbeat', ?1)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                rusqlite::params![now.to_string()],
+            )?;
+            Ok(())
+        });
+    }
 }
