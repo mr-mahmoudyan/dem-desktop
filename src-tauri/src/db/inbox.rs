@@ -3,55 +3,14 @@
 
 use rusqlite::{params, types::Type, Connection, OptionalExtension, Row, Transaction};
 use serde::{Deserialize, Serialize};
-use std::fmt;
 use std::path::{Path, PathBuf};
+
+pub use super::gtd::GtdError as InboxError;
 
 pub const MAX_TITLE_CHARS: usize = 1000;
 pub const MAX_NOTE_CHARS: usize = 20_000;
 pub const MAX_WAITING_FOR_CHARS: usize = 200;
 pub const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
-
-// ---------------------------------------------------------------- errors
-
-#[derive(Debug)]
-pub enum InboxError {
-    NotFound,
-    Invalid(&'static str),
-    Db(rusqlite::Error),
-    Io(std::io::Error),
-}
-
-impl From<rusqlite::Error> for InboxError {
-    fn from(e: rusqlite::Error) -> Self { InboxError::Db(e) }
-}
-impl From<std::io::Error> for InboxError {
-    fn from(e: std::io::Error) -> Self { InboxError::Io(e) }
-}
-impl fmt::Display for InboxError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{self:?}") }
-}
-
-impl std::error::Error for InboxError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            InboxError::Db(e) => Some(e),
-            InboxError::Io(e) => Some(e),
-            InboxError::NotFound | InboxError::Invalid(_) => None,
-        }
-    }
-}
-
-impl InboxError {
-    /// Sanitized text for the UI. Never leaks paths or SQL.
-    pub fn ui_message(&self) -> &'static str {
-        match self {
-            InboxError::NotFound => "Item not found",
-            InboxError::Invalid(m) => m,
-            InboxError::Db(_) => "Could not save. Try again",
-            InboxError::Io(_) => "Could not read or copy the file",
-        }
-    }
-}
 
 // ----------------------------------------------------------------- types
 
