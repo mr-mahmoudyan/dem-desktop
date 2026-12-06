@@ -1,4 +1,4 @@
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde::{Deserialize, Serialize};
 
 use super::{new_id, now_ms};
@@ -40,7 +40,15 @@ pub fn get(conn: &Connection, id: &str) -> Result<Project, AppError> {
 }
 
 pub fn create(conn: &Connection, input: NewProject) -> Result<Project, AppError> {
-    let title = input.title.trim();
+    insert(conn, &input.title, new_id(), now_ms())
+}
+
+pub fn insert_in_tx(tx: &Transaction<'_>, title: &str, id: String, now: i64) -> Result<Project, AppError> {
+    insert(tx, title, id, now)
+}
+
+fn insert(conn: &Connection, title: &str, id: String, now: i64) -> Result<Project, AppError> {
+    let title = title.trim();
     if title.is_empty() {
         return Err(AppError::Invalid("title is required".into()));
     }
@@ -48,8 +56,6 @@ pub fn create(conn: &Connection, input: NewProject) -> Result<Project, AppError>
         return Err(AppError::Invalid("title is too long".into()));
     }
 
-    let id = new_id();
-    let now = now_ms();
     conn.execute(
         "INSERT INTO project (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)",
         params![id, title, now],

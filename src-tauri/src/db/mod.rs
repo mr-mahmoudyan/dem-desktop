@@ -1,3 +1,4 @@
+pub mod inbox;
 pub mod migrations;
 pub mod projects;
 pub mod sessions;
@@ -46,6 +47,17 @@ impl Db {
         f: impl FnOnce(&mut Connection) -> Result<T, AppError>,
     ) -> Result<T, AppError> {
         let mut guard = self.0.lock().map_err(|_| AppError::Internal)?;
+        f(&mut guard)
+    }
+
+    pub fn with_error<T, E>(
+        &self,
+        f: impl FnOnce(&mut Connection) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<rusqlite::Error>,
+    {
+        let mut guard = self.0.lock().map_err(|_| E::from(rusqlite::Error::InvalidQuery))?;
         f(&mut guard)
     }
 }

@@ -25,6 +25,7 @@ pub fn run() {
     }
 
     builder
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -60,6 +61,13 @@ pub fn run() {
             commands::tasks::task_delete,
             commands::projects::project_create,
             commands::projects::project_list,
+            commands::inbox::inbox_list,
+            commands::inbox::inbox_count,
+            commands::inbox::inbox_capture_text,
+            commands::inbox::inbox_capture_file,
+            commands::inbox::inbox_trash,
+            commands::inbox::inbox_restore,
+            commands::inbox::inbox_clarify,
             commands::sessions::pomodoro_state,
             commands::sessions::session_start,
             commands::sessions::session_pause,

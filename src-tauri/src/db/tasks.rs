@@ -1,5 +1,5 @@
 use rusqlite::{
-    Connection, OptionalExtension, Row, ToSql, params,
+    Connection, OptionalExtension, Row, ToSql, Transaction, params,
     types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef},
 };
 use serde::{Deserialize, Serialize};
@@ -129,6 +129,14 @@ pub fn get(conn: &Connection, id: &str) -> Result<Task, AppError> {
 }
 
 pub fn create(conn: &Connection, input: NewTask) -> Result<Task, AppError> {
+    insert(conn, input, new_id(), now_ms())
+}
+
+pub fn insert_in_tx(tx: &Transaction<'_>, input: NewTask, id: String, now: i64) -> Result<Task, AppError> {
+    insert(tx, input, id, now)
+}
+
+fn insert(conn: &Connection, input: NewTask, id: String, now: i64) -> Result<Task, AppError> {
     let title = input.title.trim();
     if title.is_empty() {
         return Err(AppError::Invalid("title is required".into()));
@@ -143,8 +151,6 @@ pub fn create(conn: &Connection, input: NewTask) -> Result<Task, AppError> {
         projects::get(conn, project_id)?; // NotFound if the project does not exist
     }
 
-    let id = new_id();
-    let now = now_ms();
     conn.execute(
         "INSERT INTO task (id, title, notes, status, project_id, due_date,
                            important, urgent, completed_at, created_at, updated_at)
