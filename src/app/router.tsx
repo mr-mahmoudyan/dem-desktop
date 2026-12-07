@@ -4,6 +4,8 @@ import { PlaceholderPage } from "./PlaceholderPage";
 import { ROUTES } from "./routes";
 import { InboxPage } from "@/features/inbox/InboxPage";
 import { inboxAction, inboxLoader } from "@/features/inbox/inboxRoute";
+import { NextActionsPage } from "@/features/next-actions/NextActionsPage";
+import { nextActionsAction, nextActionsLoader } from "@/features/next-actions/nextActionsRoute";
 
 const rel = (path: string) => path.slice(1); // "/inbox" -> "inbox"
 
@@ -16,7 +18,7 @@ export const router = createBrowserRouter([
       { path: rel(ROUTES.assistant), element: <PlaceholderPage title="Assistant" /> },
       { path: rel(ROUTES.inbox), loader: inboxLoader, action: inboxAction, Component: InboxPage },
       { path: rel(ROUTES.waiting), element: <PlaceholderPage title="Waiting for" /> },
-      { path: rel(ROUTES.next), element: <PlaceholderPage title="Next actions" /> },
+      { path: rel(ROUTES.next), loader: nextActionsLoader, action: nextActionsAction, Component: NextActionsPage },
       { path: rel(ROUTES.projects), element: <PlaceholderPage title="Projects" /> },
       { path: rel(ROUTES.maybe), element: <PlaceholderPage title="Maybe one day" /> },
       { path: rel(ROUTES.reference), element: <PlaceholderPage title="Reference" /> },

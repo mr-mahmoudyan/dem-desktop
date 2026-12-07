@@ -1,0 +1,183 @@
+import { X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useFetcher, useLoaderData, useNavigate, useSearchParams } from 'react-router'
+import { LIST_FILTERS, nextAfterRemoval } from '@/core/next-actions/logic'
+import type { DoneRange, NextView, Quadrant, TaskEdit, TaskRow } from '@/core/next-actions/types'
+import { Segmented, inputClass } from '@/features/inbox/ui'
+import { DoneDetail, DoneView } from './DoneView'
+import { ListView } from './ListView'
+import { MatrixView } from './MatrixView'
+import { TaskDetail } from './TaskDetail'
+import { nextActionsLoader, type NextActionData, type NextIntent } from './nextActionsRoute'
+import { POMODORO_PATH, setFocusTarget } from './startFocus'
+
+const VIEWS: { value: NextView; label: string }[] = [
+  { value: 'list', label: 'List' },
+  { value: 'matrix', label: 'Matrix' },
+  { value: 'done', label: 'Done' },
+]
+const RANGES: { value: DoneRange; label: string }[] = [
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'This week' },
+  { value: 'month', label: 'This month' },
+  { value: 'all', label: 'All' },
+]
+
+type Toast = { kind: 'finished'; id: string; title: string }
+
+export function NextActionsPage() {
+  const { view, rows, totalOpen, projects, summary, filters } = useLoaderData<typeof nextActionsLoader>()
+  const [, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+
+  const act = useFetcher<NextActionData>()
+  const save = useFetcher<NextActionData>()
+  const submit = (f: typeof act, body: NextIntent) =>
+    f.submit(body as unknown as Parameters<typeof f.submit>[0], { method: 'post', encType: 'application/json' })
+
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [toast, setToast] = useState<Toast | null>(null)
+  const [startError, setStartError] = useState<string | null>(null)
+  const [searchText, setSearchText] = useState(filters.search)
+  const [now] = useState(() => Date.now())
+
+  const selected = rows.find((r) => r.id === selectedId) ?? (view === 'matrix' ? null : (rows[0] ?? null))
+
+  function setParams(changes: Record<string, string | null>) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      for (const [k, v] of Object.entries(changes)) (v ? next.set(k, v) : next.delete(k))
+      return next
+    }, { replace: true })
+  }
+
+  useEffect(() => {
+    if (searchText === filters.search) return
+    const t = setTimeout(() => setParams({ q: searchText || null }), 200)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchText])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 8000)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  // ---- actions
+  const finish = (t: TaskRow) => {
+    setSelectedId(nextAfterRemoval(rows, t.id))
+    setToast({ kind: 'finished', id: t.id, title: t.title })
+    submit(act, { intent: 'finish', id: t.id })
+  }
+  const undoFinish = () => {
+    if (!toast) return
+    submit(act, { intent: 'reopen', id: toast.id })
+    setToast(null)
+  }
+  const reopen = (t: TaskRow) => {
+    setSelectedId(nextAfterRemoval(rows, t.id))
+    submit(act, { intent: 'reopen', id: t.id })
+  }
+  const start = (t: TaskRow) => {
+    setStartError(null)
+    try {
+      setFocusTarget(t)
+      navigate(POMODORO_PATH)
+    } catch {
+      setStartError('Could not start focus. Try again')
+    }
+  }
+  const backToInbox = (t: TaskRow) => {
+    setSelectedId(nextAfterRemoval(rows, t.id))
+    submit(act, { intent: 'back-to-inbox', id: t.id })
+  }
+  const move = (id: string, quadrant: Quadrant) => submit(act, { intent: 'set-quadrant', id, quadrant })
+  const update = (id: string, edit: TaskEdit) => submit(save, { intent: 'update', id, edit })
+
+  const actError = act.data && !act.data.ok ? act.data.error : startError
+  const saveError = save.data && !save.data.ok ? save.data.error : null
+
+  const heading =
+    view === 'done' ? summary : view === 'matrix' ? 'Sort by importance and urgency.' : `${totalOpen} to do`
+  const empty =
+    view === 'done'
+      ? 'Nothing finished in this period.'
+      : filters.search || filters.projectId || filters.quadrant
+        ? 'Nothing matches. Clear the search or filters.'
+        : 'No next actions yet. Clarify your inbox to add some.'
+
+  return (
+    <main className="flex min-w-0 flex-1">
+      <section aria-label="Next actions" className="relative flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-baseline gap-3.5">
+            <h1 className="m-0 text-[26px] font-semibold">Next actions</h1>
+            <span className="text-[13px] text-muted-foreground">{heading}</span>
+          </div>
+          <Segmented<NextView> label="View" value={view} options={VIEWS} onChange={(v) => { setSelectedId(null); setParams({ view: v === 'list' ? null : v }) }} />
+        </div>
+
+        {view !== 'matrix' && (
+          <div className="flex flex-wrap items-center gap-3">
+            <input type="search" aria-label="Search" placeholder="Search" value={searchText} onChange={(e) => setSearchText(e.target.value)} className={`${inputClass} min-w-[200px] flex-1`} />
+            {view === 'list' ? (
+              <Segmented<Quadrant | 'all'> label="Filter" value={filters.quadrant ?? 'all'} options={LIST_FILTERS} onChange={(v) => setParams({ quadrant: v === 'all' ? null : v })} />
+            ) : (
+              <Segmented<DoneRange> label="Period" value={filters.range} options={RANGES} onChange={(v) => setParams({ range: v === 'today' ? null : v })} />
+            )}
+            <select aria-label="Project" value={filters.projectId} onChange={(e) => setParams({ project: e.target.value || null })} className={`${inputClass} w-[180px]`}>
+              <option value="">All projects</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+        )}
+
+        {view === 'matrix' ? (
+          <MatrixView rows={rows} onMove={move} />
+        ) : rows.length === 0 ? (
+          <p className="m-0 border-t border-border pt-6 text-sm text-muted-foreground">{empty}</p>
+        ) : view === 'list' ? (
+          <ListView rows={rows} selectedId={selected?.id ?? null} onSelect={setSelectedId} onStart={start} onFinish={finish} />
+        ) : (
+          <DoneView rows={rows} now={now} selectedId={selected?.id ?? null} onSelect={setSelectedId} onReopen={reopen} />
+        )}
+
+        {actError && <p role="alert" className="m-0 text-sm text-destructive">{actError}</p>}
+
+        {toast && (
+          <div role="status" className="absolute inset-x-8 bottom-6 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-sm">
+            <span className="min-w-0 truncate">Finished “{toast.title}”</span>
+            <span className="flex flex-none items-center gap-1">
+              <button type="button" onClick={undoFinish} className="min-h-11 cursor-pointer border-0 bg-transparent px-2 font-semibold">Undo</button>
+              <button type="button" aria-label="Dismiss" onClick={() => setToast(null)} className="flex size-11 cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground">
+                <X size={16} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+        )}
+      </section>
+
+      {view === 'list' && selected && (
+        <TaskDetail
+          key={selected.id}
+          task={selected}
+          projects={projects}
+          error={saveError}
+          onSave={(edit) => update(selected.id, edit)}
+          onStart={() => start(selected)}
+          onFinish={() => finish(selected)}
+          onBackToInbox={() => backToInbox(selected)}
+        />
+      )}
+      {view === 'done' && selected && (
+        <DoneDetail
+          key={selected.id}
+          task={selected}
+          onReopen={() => reopen(selected)}
+          onGoToProject={() => selected.projectId && navigate(`/projects/${selected.projectId}`)} // ADAPT: Projects step
+        />
+      )}
+    </main>
+  )
+}

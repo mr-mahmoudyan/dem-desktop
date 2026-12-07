@@ -16,7 +16,7 @@ const repo = vi.hoisted(() => ({
   clarify: vi.fn(), trash: vi.fn(), restore: vi.fn(),
 }))
 vi.mock('@/platform/inboxRepository', () => ({ inboxRepository: repo }))
-vi.mock('@/platform/projectRepository', () => ({ projectRepository: { list: async () => [{ id: 'p1', name: 'Website' }] } }))
+vi.mock('@/platform/tauri/projects', () => ({ projectRepository: { list: async () => [{ id: 'p1', title: 'Website' }] } }))
 vi.mock('@/platform/files', () => ({ pickFiles: async () => [], onFilesDropped: async () => () => {} }))
 
 import { InboxPage } from './InboxPage'

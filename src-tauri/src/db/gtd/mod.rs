@@ -1,6 +1,7 @@
 //! GTD organize layer: Next actions, Waiting for, Reference, Trash.
 //! Pure repositories: no Tauri imports. `now` (Unix ms UTC) and ids are parameters.
 
+pub mod clarify;
 pub mod dates;
 pub mod next_actions;
 pub mod waiting;
@@ -34,6 +35,16 @@ impl GtdError {
             GtdError::Db(_) => "Could not save. Try again",
             GtdError::Io(_) => "Could not read or copy the file",
         }
+    }
+}
+
+/// Errors cross into the webview as plain strings; details are logged here, never sent.
+impl serde::Serialize for GtdError {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        if matches!(self, GtdError::Db(_) | GtdError::Io(_)) {
+            eprintln!("[dem] {self}");
+        }
+        serializer.serialize_str(self.ui_message())
     }
 }
 

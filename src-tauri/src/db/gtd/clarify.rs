@@ -1,0 +1,230 @@
+//! Inbox "Clarify": turns an inbox item into a task, waiting item, project or a plain outcome.
+//! One transaction: either the new record and the inbox update both happen, or nothing does.
+
+use rusqlite::{params, Connection};
+use serde::Deserialize;
+
+use super::next_actions::{self, Initial, NewTaskRow, Quadrant};
+use super::waiting::{self, NewWaiting};
+use super::Result;
+use crate::db::inbox::{self, ClarifyFields, InboxItem, Outcome};
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ClarifyRequest {
+    pub id: String,
+    pub outcome: Outcome,
+    pub action_text: Option<String>,
+    pub project_id: Option<String>,
+    pub estimate_min: Option<i64>,
+    pub due_date: Option<String>,
+    pub waiting_for: Option<String>,
+    #[serde(default)]
+    pub important: bool,
+    #[serde(default)]
+    pub urgent: bool,
+}
+
+/// The form has two toggles. Touching neither leaves the task unsorted in the matrix.
+pub fn quadrant_from_toggles(important: bool, urgent: bool) -> Quadrant {
+    match (important, urgent) {
+        (true, true) => Quadrant::DoFirst,
+        (true, false) => Quadrant::Schedule,
+        (false, true) => Quadrant::Delegate,
+        (false, false) => Quadrant::Unsorted,
+    }
+}
+
+fn non_empty(o: &Option<String>) -> Option<String> {
+    o.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(String::from)
+}
+
+pub fn clarify_item(
+    conn: &mut Connection, req: &ClarifyRequest, now: i64, mut new_id: impl FnMut() -> String,
+) -> Result<InboxItem> {
+    inbox::validate_clarify(&ClarifyFields {
+        outcome: req.outcome,
+        action_text: req.action_text.as_deref(),
+        due_date: req.due_date.as_deref(),
+        estimate_min: req.estimate_min,
+        waiting_for: req.waiting_for.as_deref(),
+    })?;
+
+    inbox::clarify(conn, &req.id, req.outcome, now, |tx, item| {
+        let text = non_empty(&req.action_text).unwrap_or_else(|| item.title.clone());
+        let notes = item.note.clone().unwrap_or_default();
+        match req.outcome {
+            Outcome::NextAction | Outcome::MaybeOneDay => {
+                let id = new_id();
+                let (quadrant, initial) = if req.outcome == Outcome::NextAction {
+                    (quadrant_from_toggles(req.important, req.urgent), Initial::Next)
+                } else {
+                    (Quadrant::Unsorted, Initial::Someday)
+                };
+                next_actions::create_task(tx, &id, &NewTaskRow {
+                    title: text, notes, project_id: req.project_id.clone(), due_date: non_empty(&req.due_date),
+                    estimate_min: req.estimate_min, quadrant, initial,
+                }, now)?;
+                Ok(Some(id))
+            }
+            Outcome::WaitingFor => {
+                let id = new_id();
+                // The form's "Due" field is the follow-up date for a waiting item.
+                waiting::create(tx, &id, &NewWaiting {
+                    what: text, person: req.waiting_for.clone().unwrap_or_default(), project_id: req.project_id.clone(),
+                    channel: None, asked_on: None, follow_up_on: non_empty(&req.due_date), note: Some(notes),
+                }, now)?;
+                Ok(Some(id))
+            }
+            Outcome::Project => {
+                let id = new_id();
+                tx.execute(
+                    "INSERT INTO project (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)",
+                    params![id, text, now],
+                )?;
+                Ok(Some(id))
+            }
+            // Reference becomes a note in the Reference part; nothing else needs a record.
+            Outcome::Reference | Outcome::Done => Ok(None),
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::testutil::{db, project};
+    use super::super::GtdError;
+    use super::*;
+
+    fn req(id: &str, outcome: Outcome) -> ClarifyRequest {
+        ClarifyRequest { id: id.into(), outcome, action_text: None, project_id: None, estimate_min: None, due_date: None,
+                         waiting_for: None, important: false, urgent: false }
+    }
+    fn ids() -> impl FnMut() -> String {
+        let mut n = 0;
+        move || { n += 1; format!("new{n}") }
+    }
+    fn count(c: &Connection, sql: &str) -> i64 { c.query_row(sql, [], |r| r.get(0)).unwrap() }
+
+    #[test]
+    fn next_action_creates_a_task_with_the_form_values() {
+        let mut c = db();
+        project(&c, "p1", "Website");
+        inbox::create_text(&c, "i1", "call dentist\nabout friday", 1).unwrap();
+        let r = ClarifyRequest { action_text: Some("  Call the dentist about Friday @phone ".into()), project_id: Some("p1".into()),
+            estimate_min: Some(15), due_date: Some("2026-12-24".into()), important: true, urgent: false, ..req("i1", Outcome::NextAction) };
+        let item = clarify_item(&mut c, &r, 50, ids()).unwrap();
+        assert_eq!((item.status.as_str(), item.outcome, item.target_id.as_deref(), item.clarified_at), ("clarified", Some(Outcome::NextAction), Some("new1"), Some(50)));
+        let t = next_actions::get_row(&c, "new1").unwrap();
+        assert_eq!((t.title.as_str(), t.notes.as_str(), t.status.as_str(), t.project_title.as_deref(), t.estimate_min, t.due_date.as_deref(), t.quadrant),
+                   ("Call the dentist about Friday @phone", "about friday", "next", Some("Website"), Some(15), Some("2026-12-24"), Quadrant::Schedule));
+        assert_eq!(inbox::count_open(&c).unwrap(), 0);
+    }
+
+    #[test]
+    fn toggles_map_to_quadrants() {
+        assert_eq!(quadrant_from_toggles(true, true), Quadrant::DoFirst);
+        assert_eq!(quadrant_from_toggles(true, false), Quadrant::Schedule);
+        assert_eq!(quadrant_from_toggles(false, true), Quadrant::Delegate);
+        assert_eq!(quadrant_from_toggles(false, false), Quadrant::Unsorted);
+    }
+
+    #[test]
+    fn waiting_for_creates_a_waiting_item_with_follow_up_date() {
+        let mut c = db();
+        inbox::create_text(&c, "i1", "quote", 1).unwrap();
+        let r = ClarifyRequest { action_text: Some("Send the quote".into()), waiting_for: Some(" Lena ".into()), due_date: Some("2026-12-10".into()), ..req("i1", Outcome::WaitingFor) };
+        let item = clarify_item(&mut c, &r, 50, ids()).unwrap();
+        assert_eq!(item.target_id.as_deref(), Some("new1"));
+        let w = waiting::get_row(&c, "new1", "2026-12-06").unwrap();
+        assert_eq!((w.what.as_str(), w.person.as_str(), w.follow_up_on.as_deref()), ("Send the quote", "Lena", Some("2026-12-10")));
+        assert!(next_actions::list_next(&c, &Default::default()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn maybe_one_day_creates_a_someday_task_titled_like_the_item() {
+        let mut c = db();
+        inbox::create_text(&c, "i1", "Learn pottery", 1).unwrap();
+        clarify_item(&mut c, &req("i1", Outcome::MaybeOneDay), 50, ids()).unwrap();
+        let t = next_actions::get_row(&c, "new1").unwrap();
+        assert_eq!((t.title.as_str(), t.status.as_str(), t.quadrant), ("Learn pottery", "someday", Quadrant::Unsorted));
+        assert_eq!(next_actions::list_someday(&c, &Default::default()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn project_outcome_creates_a_project() {
+        let mut c = db();
+        inbox::create_text(&c, "i1", "Redo the website", 1).unwrap();
+        let r = ClarifyRequest { action_text: Some("Redo the website".into()), ..req("i1", Outcome::Project) };
+        let item = clarify_item(&mut c, &r, 50, ids()).unwrap();
+        assert_eq!(item.target_id.as_deref(), Some("new1"));
+        let title: String = c.query_row("SELECT title FROM project WHERE id = 'new1'", [], |r| r.get(0)).unwrap();
+        assert_eq!(title, "Redo the website");
+    }
+
+    #[test]
+    fn done_and_reference_create_nothing() {
+        let mut c = db();
+        inbox::create_text(&c, "i1", "pay bill", 1).unwrap();
+        inbox::create_text(&c, "i2", "wifi password", 1).unwrap();
+        let a = clarify_item(&mut c, &req("i1", Outcome::Done), 5, ids()).unwrap();
+        let b = clarify_item(&mut c, &req("i2", Outcome::Reference), 6, ids()).unwrap();
+        assert_eq!((a.target_id, b.target_id, b.outcome), (None, None, Some(Outcome::Reference)));
+        assert_eq!(count(&c, "SELECT COUNT(*) FROM task"), 0);
+        assert_eq!(inbox::count_open(&c).unwrap(), 0);
+    }
+
+    #[test]
+    fn invalid_input_changes_nothing() {
+        let mut c = db();
+        inbox::create_text(&c, "i1", "x", 1).unwrap();
+        for bad in [
+            ClarifyRequest { action_text: Some("  ".into()), ..req("i1", Outcome::NextAction) },
+            ClarifyRequest { action_text: Some("ok".into()), due_date: Some("2026-02-30".into()), ..req("i1", Outcome::NextAction) },
+            ClarifyRequest { action_text: Some("ok".into()), ..req("i1", Outcome::WaitingFor) }, // no person
+            ClarifyRequest { action_text: Some("ok".into()), estimate_min: Some(0), ..req("i1", Outcome::NextAction) },
+        ] {
+            assert!(clarify_item(&mut c, &bad, 5, ids()).is_err());
+        }
+        assert_eq!((inbox::count_open(&c).unwrap(), count(&c, "SELECT COUNT(*) FROM task")), (1, 0));
+    }
+
+    #[test]
+    fn a_failing_target_rolls_everything_back() {
+        let mut c = db();
+        inbox::create_text(&c, "i1", "x", 1).unwrap();
+        let r = ClarifyRequest { action_text: Some("ok".into()), project_id: Some("ghost".into()), ..req("i1", Outcome::NextAction) };
+        assert!(matches!(clarify_item(&mut c, &r, 5, ids()), Err(GtdError::Invalid(_))));
+        assert_eq!((inbox::count_open(&c).unwrap(), count(&c, "SELECT COUNT(*) FROM task")), (1, 0));
+        let w = ClarifyRequest { action_text: Some("ok".into()), waiting_for: Some("Lena".into()), project_id: Some("ghost".into()), ..req("i1", Outcome::WaitingFor) };
+        assert!(clarify_item(&mut c, &w, 5, ids()).is_err());
+        assert_eq!(count(&c, "SELECT (SELECT COUNT(*) FROM task) + (SELECT COUNT(*) FROM waiting_info)"), 0);
+    }
+
+    #[test]
+    fn clarifying_twice_or_a_missing_item_is_refused() {
+        let mut c = db();
+        inbox::create_text(&c, "i1", "x", 1).unwrap();
+        clarify_item(&mut c, &req("i1", Outcome::Done), 5, ids()).unwrap();
+        assert!(matches!(clarify_item(&mut c, &req("i1", Outcome::Done), 6, ids()), Err(GtdError::Invalid(_))));
+        assert!(matches!(clarify_item(&mut c, &req("zz", Outcome::Done), 6, ids()), Err(GtdError::NotFound)));
+    }
+
+    #[test]
+    fn request_deserializes_from_the_ui_shape() {
+        // quick buttons send only id and outcome
+        let r: ClarifyRequest = serde_json::from_str(r#"{"id":"i","outcome":"reference"}"#).unwrap();
+        assert_eq!((r.outcome, r.important, r.urgent, r.action_text), (Outcome::Reference, false, false, None));
+        let r: ClarifyRequest = serde_json::from_str(
+            r#"{"id":"i","outcome":"waiting_for","actionText":"Quote","waitingFor":"Lena","dueDate":"2026-12-10","estimateMin":15,"projectId":"p","important":true}"#).unwrap();
+        assert_eq!((r.outcome, r.waiting_for.as_deref(), r.estimate_min, r.important), (Outcome::WaitingFor, Some("Lena"), Some(15), true));
+    }
+
+    #[test]
+    fn errors_serialize_as_plain_sanitized_strings() {
+        assert_eq!(serde_json::to_string(&GtdError::Invalid("Write the next action first")).unwrap(), r#""Write the next action first""#);
+        assert_eq!(serde_json::to_string(&GtdError::NotFound).unwrap(), r#""Item not found""#);
+        let db_err = GtdError::Db(rusqlite::Error::InvalidQuery);
+        assert_eq!(serde_json::to_string(&db_err).unwrap(), r#""Could not save. Try again""#);
+    }
+}
