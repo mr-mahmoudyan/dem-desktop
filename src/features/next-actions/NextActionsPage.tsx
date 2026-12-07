@@ -108,7 +108,7 @@ export function NextActionsPage() {
         : 'No next actions yet. Clarify your inbox to add some.'
 
   return (
-    <main className="flex min-w-0 flex-1">
+    <main className="flex min-h-full min-w-0 flex-1">
       <section aria-label="Next actions" className="relative flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-baseline gap-3.5">

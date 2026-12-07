@@ -5,6 +5,8 @@ pub mod clarify;
 pub mod dates;
 pub mod next_actions;
 pub mod waiting;
+pub mod notes;
+pub mod trash;
 
 use std::fmt;
 

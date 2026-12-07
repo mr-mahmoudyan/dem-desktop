@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { parseDue, parseEstimate } from '@/core/inbox/form'
 import { formatMinutes, sameEdit, toEdit } from '@/core/next-actions/logic'
 import type { TaskEdit, TaskRow } from '@/core/next-actions/types'
@@ -20,13 +20,18 @@ export function TaskDetail(props: {
   const [estimate, setEstimate] = useState(task.estimateMin == null ? '' : formatMinutes(task.estimateMin))
   const [fieldError, setFieldError] = useState<{ field: 'title' | 'dueDate' | 'estimateMin'; message: string } | null>(null)
   const subtasks = useSubtasks(task.id)
+  const lastSaved = useRef<TaskEdit | null>(null)
+  useEffect(() => { if (props.error) lastSaved.current = null }, [props.error])
 
   const save = (next: TaskEdit) => {
     if (!next.title.trim()) {
       setFieldError({ field: 'title', message: 'Give the task a name' })
       return
     }
-    if (!sameEdit(toEdit(task), next)) props.onSave(next)
+    if (!sameEdit(lastSaved.current ?? toEdit(task), next)) {
+      lastSaved.current = next
+      props.onSave(next)
+    }
   }
 
   const saveParsed = () => {

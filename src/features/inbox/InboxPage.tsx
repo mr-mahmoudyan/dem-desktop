@@ -121,7 +121,7 @@ export function InboxPage() {
   const filtering = !!query.kind || query.search.trim() !== ''
 
   return (
-    <main className="flex min-w-0 flex-1">
+    <main className="flex min-h-full min-w-0 flex-1">
       <section aria-label="Capture and inbox" className="relative flex min-w-0 flex-1 flex-col gap-5 p-8">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-baseline gap-3.5">

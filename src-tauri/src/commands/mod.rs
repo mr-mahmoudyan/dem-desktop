@@ -4,3 +4,6 @@ pub mod projects;
 pub mod sessions;
 pub mod stats;
 pub mod tasks;
+pub mod trash;
+pub mod notes;
+pub mod waiting;

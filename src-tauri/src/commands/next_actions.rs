@@ -46,6 +46,16 @@ pub fn next_back_to_inbox(db: State<'_, Arc<Db>>, id: String) -> Result<(), GtdE
 }
 
 #[tauri::command]
+pub fn someday_list(db: State<'_, Arc<Db>>, query: Option<TaskQuery>) -> Result<Vec<TaskRow>, GtdError> {
+    db.with_error(|c| next_actions::list_someday(c, &query.unwrap_or_default()))
+}
+
+#[tauri::command]
+pub fn next_move_to_next(db: State<'_, Arc<Db>>, id: String) -> Result<TaskRow, GtdError> {
+    db.with_error(|c| next_actions::move_to_next(c, &id, now_ms()))
+}
+
+#[tauri::command]
 pub fn subtask_list(db: State<'_, Arc<Db>>, task_id: String) -> Result<Vec<Subtask>, GtdError> {
     db.with_error(|c| next_actions::subtasks(c, &task_id))
 }

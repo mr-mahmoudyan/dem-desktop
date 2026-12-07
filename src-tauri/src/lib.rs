@@ -32,6 +32,7 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             let database = Arc::new(db::Db::open(&dir.join("dem.db"))?);
             app.manage(database.clone());
+            commands::trash::spawn_maintenance(app.handle().clone());
             session_watch::start(app.handle().clone(), database.clone());
 
             tray::setup(app)?;
@@ -76,11 +77,40 @@ pub fn run() {
             commands::next_actions::next_set_quadrant,
             commands::next_actions::next_update,
             commands::next_actions::next_back_to_inbox,
+            commands::next_actions::someday_list,
+            commands::next_actions::next_move_to_next,
             commands::next_actions::subtask_list,
             commands::next_actions::subtask_add,
             commands::next_actions::subtask_set_done,
             commands::next_actions::subtask_rename,
             commands::next_actions::subtask_delete,
+            commands::trash::trash_list,
+            commands::trash::trash_restore,
+            commands::trash::trash_delete_now,
+            commands::trash::trash_empty,
+            commands::trash::task_trash,
+            commands::notes::note_list,
+            commands::notes::note_get,
+            commands::notes::note_create,
+            commands::notes::note_update,
+            commands::notes::note_trash,
+            commands::notes::folder_list,
+            commands::notes::folder_create,
+            commands::notes::folder_rename,
+            commands::notes::folder_delete,
+            commands::notes::tag_list,
+            commands::notes::note_attach,
+            commands::notes::note_detach,
+            commands::waiting::waiting_list,
+            commands::waiting::waiting_due_count,
+            commands::waiting::waiting_create,
+            commands::waiting::waiting_update,
+            commands::waiting::waiting_received,
+            commands::waiting::waiting_reopen,
+            commands::waiting::waiting_snooze,
+            commands::waiting::follow_up_list,
+            commands::waiting::follow_up_log,
+            commands::waiting::follow_up_delete,
             commands::sessions::pomodoro_state,
             commands::sessions::session_start,
             commands::sessions::session_pause,
