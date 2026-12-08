@@ -267,11 +267,6 @@ pub fn trash(conn: &Connection, id: &str, now: i64) -> Result<()> {
     if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
 }
 
-pub fn restore(conn: &Connection, id: &str, now: i64) -> Result<()> {
-    let n = conn.execute("UPDATE note SET deleted_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NOT NULL", params![id, now])?;
-    if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
-}
-
 // ------------------------------------------------------- attachments
 
 pub struct StoredFile { pub path: String, pub name: String, pub mime: &'static str, pub size: i64 }
@@ -449,7 +444,7 @@ mod tests {
         assert!(list(&c, &NoteQuery::default()).unwrap().is_empty());
         assert!(matches!(get(&c, "a"), Err(GtdError::NotFound)));
         assert!(matches!(trash(&c, "a", 6), Err(GtdError::NotFound)));
-        restore(&c, "a", 7).unwrap();
+        super::super::trash::restore(&c, super::super::trash::TrashKind::Note, "a", 7).unwrap();
         assert_eq!(list(&c, &NoteQuery::default()).unwrap().len(), 1);
     }
 

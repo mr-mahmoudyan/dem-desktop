@@ -25,7 +25,14 @@ impl From<std::io::Error> for GtdError {
     fn from(e: std::io::Error) -> Self { GtdError::Io(e) }
 }
 impl fmt::Display for GtdError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{self:?}") }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            GtdError::NotFound => f.write_str("NotFound"),
+            GtdError::Invalid(message) => write!(f, "Invalid({message:?})"),
+            GtdError::Db(error) => write!(f, "Db({error:?})"),
+            GtdError::Io(error) => write!(f, "Io({error:?})"),
+        }
+    }
 }
 
 impl GtdError {

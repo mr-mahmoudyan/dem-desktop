@@ -1,4 +1,4 @@
-use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::{new_id, now_ms};
@@ -41,10 +41,6 @@ pub fn get(conn: &Connection, id: &str) -> Result<Project, AppError> {
 
 pub fn create(conn: &Connection, input: NewProject) -> Result<Project, AppError> {
     insert(conn, &input.title, new_id(), now_ms())
-}
-
-pub fn insert_in_tx(tx: &Transaction<'_>, title: &str, id: String, now: i64) -> Result<Project, AppError> {
-    insert(tx, title, id, now)
 }
 
 fn insert(conn: &Connection, title: &str, id: String, now: i64) -> Result<Project, AppError> {

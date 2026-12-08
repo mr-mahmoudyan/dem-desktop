@@ -1,5 +1,5 @@
 use rusqlite::{
-    Connection, OptionalExtension, Row, ToSql, Transaction, params,
+    Connection, OptionalExtension, Row, ToSql, params,
     types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef},
 };
 use serde::{Deserialize, Serialize};
@@ -130,10 +130,6 @@ pub fn get(conn: &Connection, id: &str) -> Result<Task, AppError> {
 
 pub fn create(conn: &Connection, input: NewTask) -> Result<Task, AppError> {
     insert(conn, input, new_id(), now_ms())
-}
-
-pub fn insert_in_tx(tx: &Transaction<'_>, input: NewTask, id: String, now: i64) -> Result<Task, AppError> {
-    insert(tx, input, id, now)
 }
 
 fn insert(conn: &Connection, input: NewTask, id: String, now: i64) -> Result<Task, AppError> {
