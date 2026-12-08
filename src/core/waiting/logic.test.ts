@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { daysBetween, dueHeading, followUpLabel, groupWaiting, initials, todayIso, waitingFor } from './logic'
+import type { WaitingRow } from './types'
+
+const row = (over: Partial<WaitingRow> = {}): WaitingRow => ({
+  taskId: 't', what: 'w', notes: '', person: 'p', channel: null, askedOn: null, followUpOn: null, projectId: null, projectTitle: null,
+  blocksTaskId: null, blocksTaskTitle: null, receivedAt: null, followUpCount: 0, followUpNow: false, overdue: false, ...over,
+})
+
+describe('dates', () => {
+  it('todayIso uses local time', () => {
+    expect(todayIso(new Date(2026, 11, 6, 23, 59).getTime())).toBe('2026-12-06')
+    expect(todayIso(new Date(2026, 0, 1, 0, 0).getTime())).toBe('2026-01-01')
+  })
+  it('daysBetween across month, year and leap day', () => {
+    expect(daysBetween('2026-11-24', '2026-12-06')).toBe(12)
+    expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1)
+    expect(daysBetween('2028-02-28', '2028-03-01')).toBe(2)
+    expect(daysBetween('2026-12-06', '2026-12-01')).toBe(-5)
+  })
+})
+
+describe('labels', () => {
+  it('initials', () => {
+    expect(initials('Lena Fischer')).toBe('LF')
+    expect(initials('lena')).toBe('LE')
+    expect(initials('  Omar  al  Rashid ')).toBe('OA')
+    expect(initials('')).toBe('?')
+  })
+  it('waitingFor', () => {
+    expect(waitingFor('2026-11-24', '2026-12-06')).toBe('waiting 12 days')
+    expect(waitingFor('2026-12-05', '2026-12-06')).toBe('waiting 1 day')
+    expect(waitingFor('2026-12-06', '2026-12-06')).toBe('asked today')
+    expect(waitingFor('2026-12-10', '2026-12-06')).toBeNull()
+    expect(waitingFor(null, '2026-12-06')).toBeNull()
+  })
+  it('followUpLabel', () => {
+    const today = '2026-12-06' // Sunday
+    const l = (followUpOn: string | null) => followUpLabel(row({ followUpOn }), today)
+    expect(l(null)).toBe('No follow-up date')
+    expect(l('2026-12-06')).toBe('Follow up today')
+    expect(l('2026-12-07')).toBe('Follow up tomorrow')
+    expect(l('2026-12-11')).toBe('Follow up Fri')
+    expect(l('2026-12-13')).toBe('Follow up 13 Dec')
+    expect(l('2026-12-03')).toBe('Overdue 3 days')
+    expect(l('2026-12-05')).toBe('Overdue 1 day')
+    expect(followUpLabel(row({ receivedAt: new Date(2026, 11, 2, 10).getTime() }), today)).toBe('Received 2 Dec')
+  })
+  it('dueHeading', () => {
+    expect(dueHeading(0)).toBe('Nothing to follow up today')
+    expect(dueHeading(1)).toBe('1 needs a follow-up today')
+    expect(dueHeading(2)).toBe('2 need a follow-up today')
+  })
+  it('groupWaiting', () => {
+    const g = groupWaiting([row({ taskId: 'a', followUpNow: true }), row({ taskId: 'b' })])
+    expect([g.now.map((r) => r.taskId), g.later.map((r) => r.taskId)]).toEqual([['a'], ['b']])
+  })
+})
