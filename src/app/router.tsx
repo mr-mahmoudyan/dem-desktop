@@ -13,10 +13,12 @@ import { waitingLoader } from "@/features/waiting/waitingRoute";
 import { WaitingPage } from "@/features/waiting/WaitingPage";
 import { ReferencePage } from "@/features/reference/ReferencePage";
 import { referenceLoader } from "@/features/reference/referenceRoute";
+import { QuickCapturePage } from "@/features/quick-capture/QuickCapturePage";
 
 const rel = (path: string) => path.slice(1); // "/inbox" -> "inbox"
 
 export const router = createBrowserRouter([
+  { path: ROUTES.quickCapture, Component: QuickCapturePage },
   {
     path: ROUTES.home,
     Component: AppLayout,

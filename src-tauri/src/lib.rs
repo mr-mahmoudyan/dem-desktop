@@ -5,6 +5,7 @@ mod chime;
 mod session_guard;
 mod session_watch;
 mod tray;
+mod quick_capture;
 
 use std::sync::Arc;
 
@@ -19,8 +20,12 @@ pub fn run() {
     // tray support.
     #[cfg(desktop)]
     {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            tray::show_main(app);
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if db::gtd::quick::wants_capture(&argv) {
+                let _ = quick_capture::show(app);
+            } else {
+                tray::show_main(app);
+            }
         }));
     }
 
@@ -36,6 +41,10 @@ pub fn run() {
             session_watch::start(app.handle().clone(), database.clone());
 
             tray::setup(app)?;
+            quick_capture::build_tray(app.handle())?;
+            if db::gtd::quick::wants_capture(&std::env::args().collect::<Vec<_>>()) {
+                let _ = quick_capture::show(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -122,6 +131,9 @@ pub fn run() {
             tray::show_main_window,
             tray::quit_app,
             tray::set_floating_visible,
+            quick_capture::quick_capture_text,
+            quick_capture::quick_capture_files,
+            quick_capture::hide_quick_capture,
         ])
         .build(tauri::generate_context!())
         .expect("error while running DEM")

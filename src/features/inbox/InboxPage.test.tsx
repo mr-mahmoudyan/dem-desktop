@@ -18,6 +18,7 @@ const repo = vi.hoisted(() => ({
 vi.mock('@/platform/inboxRepository', () => ({ inboxRepository: repo }))
 vi.mock('@/platform/tauri/projects', () => ({ projectRepository: { list: async () => [{ id: 'p1', title: 'Website' }] } }))
 vi.mock('@/platform/files', () => ({ pickFiles: async () => [], onFilesDropped: async () => () => {} }))
+vi.mock('@/platform/events', () => ({ onInboxChanged: async () => () => {} }))
 
 import { InboxPage } from './InboxPage'
 import { inboxAction, inboxLoader } from './inboxRoute'

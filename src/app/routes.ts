@@ -1,5 +1,6 @@
 export const ROUTES = {
   home: "/",
+  quickCapture: "/quick-capture",
   assistant: "/assistant",
   inbox: "/inbox",
   waiting: "/waiting",

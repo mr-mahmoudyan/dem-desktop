@@ -7,6 +7,7 @@ pub mod next_actions;
 pub mod waiting;
 pub mod notes;
 pub mod trash;
+pub mod quick;
 
 use std::fmt;
 

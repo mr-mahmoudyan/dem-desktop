@@ -9,6 +9,7 @@ import { ClarifyPanel } from './ClarifyPanel'
 import { InboxList } from './InboxList'
 import { inboxLoader, type InboxActionData, type InboxIntent } from './inboxRoute'
 import { Segmented, inputClass, outlineButton } from './ui'
+import { useInboxChanged } from './useInboxChanged'
 
 type TypeFilter = 'all' | InboxKind
 
@@ -36,6 +37,7 @@ export function InboxPage() {
   const [, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const now = useNow(60_000)
+  useInboxChanged() // the quick capture window adds items from outside this page
 
   const capture = useFetcher<InboxActionData>()
   const clarify = useFetcher<InboxActionData>()

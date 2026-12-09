@@ -166,6 +166,9 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
         }
         "float" => toggle_mini(app),
         "open" => show_main(app),
+        "quick_capture" => {
+            let _ = crate::quick_capture::show(app);
+        }
         "quit" => app.exit(0),
         _ => {}
     }
@@ -179,6 +182,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(handle, "toggle", "Start", true, None::<&str>)?;
     let skip = MenuItem::with_id(handle, "skip", "Skip", false, None::<&str>)?;
     let float = MenuItem::with_id(handle, "float", "Floating timer", true, None::<&str>)?;
+    let capture = MenuItem::with_id(handle, "quick_capture", "Quick capture", true, None::<&str>)?;
     let open = MenuItem::with_id(handle, "open", "Open DEM", true, None::<&str>)?;
     let quit = MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?;
     let line_a = PredefinedMenuItem::separator(handle)?;
@@ -186,7 +190,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     let menu = Menu::with_items(
         handle,
         &[
-            &status, &line_a, &toggle, &skip, &line_b, &float, &open, &quit,
+            &status, &line_a, &toggle, &skip, &line_b, &float, &capture, &open, &quit,
         ],
     )?;
 
