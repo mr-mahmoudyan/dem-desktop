@@ -2,12 +2,15 @@ use std::{path::PathBuf, sync::Arc};
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
+};
+#[cfg(not(target_os = "linux"))]
+use tauri::{
     menu::Menu,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
-use crate::db::gtd::{quick, GtdError};
-use crate::db::{inbox, new_id, now_ms, Db};
+use crate::db::gtd::{GtdError, quick};
+use crate::db::{Db, inbox, new_id, now_ms};
 
 pub const LABEL: &str = "quick-capture";
 const WIDTH: f64 = 416.0;
@@ -58,30 +61,80 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
 
 /// The second top-bar icon (D with a plus) opens the capture window directly.
 pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let menu = Menu::new(app)?;
-    TrayIconBuilder::with_id("quick-capture-tray")
-        .icon(tauri::include_image!("icons/tray-capture.png"))
-        .tooltip("DEM Quick capture")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_tray_icon_event(|tray, event| {
-            if matches!(
-                event,
-                TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
-                    ..
+    #[cfg(target_os = "linux")]
+    {
+        use ksni::blocking::TrayMethods;
+        QuickCaptureTray(app.clone())
+            .spawn()
+            .map_err(|e| tauri::Error::Anyhow(e.into()))?;
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        let menu = Menu::new(app)?;
+        TrayIconBuilder::with_id("quick-capture-tray")
+            .icon(tauri::include_image!("icons/tray-capture.png"))
+            .tooltip("DEM Quick capture")
+            .menu(&menu)
+            .show_menu_on_left_click(false)
+            .on_tray_icon_event(|tray, event| {
+                if matches!(
+                    event,
+                    TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    }
+                ) {
+                    let _ = show(tray.app_handle());
                 }
-            ) {
-                let _ = show(tray.app_handle());
-            }
-        })
-        .build(app)?;
-    Ok(())
+            })
+            .build(app)?;
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "linux")]
+struct QuickCaptureTray(AppHandle);
+
+#[cfg(target_os = "linux")]
+impl ksni::Tray for QuickCaptureTray {
+    fn id(&self) -> String {
+        "dem-quick-capture".into()
+    }
+
+    fn title(&self) -> String {
+        "DEM Quick capture".into()
+    }
+
+    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+        let image = image::load_from_memory(include_bytes!("../icons/tray-capture.png"))
+            .expect("quick capture tray icon is a valid PNG")
+            .into_rgba8();
+        let (width, height) = image.dimensions();
+        let mut data = image.into_raw();
+        for pixel in data.chunks_exact_mut(4) {
+            pixel.rotate_right(1); // RGBA to ARGB
+        }
+        vec![ksni::Icon {
+            width: width as i32,
+            height: height as i32,
+            data,
+        }]
+    }
+
+    fn activate(&mut self, _x: i32, _y: i32) {
+        let _ = show(&self.0);
+    }
 }
 
 #[tauri::command]
-pub fn quick_capture_text(app: AppHandle, db: State<'_, Arc<Db>>, text: String) -> Result<(), GtdError> {
+pub fn quick_capture_text(
+    app: AppHandle,
+    db: State<'_, Arc<Db>>,
+    text: String,
+) -> Result<(), GtdError> {
     db.with_error(|c| inbox::create_text(c, &new_id(), &text, now_ms()).map(|_| ()))?;
     let _ = app.emit("inbox-changed", ());
     Ok(())
@@ -89,13 +142,19 @@ pub fn quick_capture_text(app: AppHandle, db: State<'_, Arc<Db>>, text: String) 
 
 /// Adds every file it can. If one fails the others are still added and the first error is returned.
 #[tauri::command]
-pub fn quick_capture_files(app: AppHandle, db: State<'_, Arc<Db>>, paths: Vec<String>) -> Result<usize, GtdError> {
+pub fn quick_capture_files(
+    app: AppHandle,
+    db: State<'_, Arc<Db>>,
+    paths: Vec<String>,
+) -> Result<usize, GtdError> {
     let dir: PathBuf = app
         .path()
         .app_data_dir()
         .map_err(|_| GtdError::Invalid("Could not find the data folder"))?
         .join("inbox_files");
-    let out = db.with_error(|c| Ok::<_, GtdError>(quick::capture_files(c, &dir, &paths, now_ms(), new_id)))?;
+    let out = db.with_error(|c| {
+        Ok::<_, GtdError>(quick::capture_files(c, &dir, &paths, now_ms(), new_id))
+    })?;
     if out.added > 0 {
         let _ = app.emit("inbox-changed", ());
     }

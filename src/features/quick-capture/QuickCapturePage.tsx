@@ -72,7 +72,10 @@ export function QuickCapturePage() {
   }
 
   return (
-    <main className="flex h-screen flex-col gap-3 border border-border bg-card p-4">
+    <main
+      onContextMenu={(event) => event.preventDefault()}
+      className="flex h-screen flex-col gap-3 border border-border bg-card p-4"
+    >
       <header data-tauri-drag-region className="flex w-full items-center justify-between gap-2">
         {/* D with a plus: the capture mark. Amber is used for marks only. */}
         <div data-tauri-drag-region className="flex items-center gap-2">

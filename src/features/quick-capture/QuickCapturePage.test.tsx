@@ -34,6 +34,13 @@ describe('Quick capture window', () => {
     expect(document.getElementById('qc-hint')?.textContent).toMatch(/Enter saves/)
   })
 
+  it('prevents the browser context menu in the quick capture window', () => {
+    render(<QuickCapturePage />)
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    screen.getByLabelText('Capture anything').dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+  })
+
   it('the close button hides the window without clearing the draft', async () => {
     const user = userEvent.setup()
     render(<QuickCapturePage />)

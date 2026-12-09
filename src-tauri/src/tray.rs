@@ -75,7 +75,6 @@ pub struct Tray {
     toggle: MenuItem<tauri::Wry>,
     skip: MenuItem<tauri::Wry>,
     idle_image: Image<'static>,
-    paused_image: Image<'static>,
 }
 
 fn clock(ms: i64) -> String {
@@ -195,8 +194,6 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     )?;
 
     let idle_image = Image::from_bytes(include_bytes!("../icons/tray/idle.png"))?;
-    let paused_image = Image::from_bytes(include_bytes!("../icons/tray/paused.png"))?;
-
     let icon = TrayIconBuilder::with_id("timer")
         .icon(idle_image.clone())
         .menu(&menu)
@@ -211,7 +208,6 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         toggle,
         skip,
         idle_image,
-        paused_image,
     });
 
     // Update the countdown text once a second, counting from the end time, so
@@ -255,7 +251,14 @@ fn refresh_text(app: &AppHandle) {
             };
             (Some(short), format!("{label} · {time}{task}"))
         }
-        TimerStatus::Paused => (Some(time.clone()), format!("Paused · {time}{task}")),
+        TimerStatus::Paused => {
+            let short = if snap.kind == SessionKind::Focus {
+                format!("Ⅱ {time}")
+            } else {
+                format!("Ⅱ {label} {time}")
+            };
+            (Some(short), format!("Paused · {label} · {time}{task}"))
+        }
     };
 
     let _ = tray.icon.set_title(title.as_deref());
@@ -263,12 +266,9 @@ fn refresh_text(app: &AppHandle) {
 }
 
 fn apply_snapshot(app: &AppHandle, tray: &Tray, snap: &TimerSnapshot) {
-    let image = if snap.status == TimerStatus::Paused {
-        tray.paused_image.clone()
-    } else {
-        tray.idle_image.clone()
-    };
-    let _ = tray.icon.set_icon(Some(image));
+    // Keep the Pomodoro mark (D with a dot) visible in every state. The pause
+    // indicator belongs beside the countdown title, not in place of the mark.
+    let _ = tray.icon.set_icon(Some(tray.idle_image.clone()));
 
     let toggle_text = match snap.status {
         TimerStatus::Idle => "Start",
