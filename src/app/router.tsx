@@ -14,8 +14,14 @@ import { WaitingPage } from "@/features/waiting/WaitingPage";
 import { ReferencePage } from "@/features/reference/ReferencePage";
 import { referenceLoader } from "@/features/reference/referenceRoute";
 import { QuickCapturePage } from "@/features/quick-capture/QuickCapturePage";
+import { ProjectsPage } from "@/features/projects/ProjectsPage";
+import { projectsLoader } from "@/features/projects/projectsRoute";
 
-const rel = (path: string) => path.slice(1); // "/inbox" -> "inbox"
+const childPath = (path: string) => path.slice(1);
+const placeholderRoute = (path: string, title: string) => ({
+  path: childPath(path),
+  element: <PlaceholderPage title={title} />,
+});
 
 export const router = createBrowserRouter([
   { path: ROUTES.quickCapture, Component: QuickCapturePage },
@@ -24,39 +30,30 @@ export const router = createBrowserRouter([
     Component: AppLayout,
     children: [
       { index: true, element: <Navigate to={ROUTES.pomodoro} replace /> },
-      { path: rel(ROUTES.assistant), element: <PlaceholderPage title="Assistant" /> },
-      { path: rel(ROUTES.inbox), loader: inboxLoader, action: inboxAction, Component: InboxPage },
-      { path: rel(ROUTES.waiting), loader: waitingLoader, Component: WaitingPage },
-      { path: rel(ROUTES.next), loader: nextActionsLoader, action: nextActionsAction, Component: NextActionsPage },
-      { path: rel(ROUTES.projects), element: <PlaceholderPage title="Projects" /> },
-      { path: rel(ROUTES.maybe), loader: maybeLoader, Component: MaybePage },
-      { path: rel(ROUTES.reference), loader: referenceLoader, Component: ReferencePage },
-      { path: rel(ROUTES.calender), element: <PlaceholderPage title="Calender" /> },
+      placeholderRoute(ROUTES.assistant, "Assistant"),
+      { path: childPath(ROUTES.inbox), loader: inboxLoader, action: inboxAction, Component: InboxPage },
+      { path: childPath(ROUTES.waiting), loader: waitingLoader, Component: WaitingPage },
+      { path: childPath(ROUTES.next), loader: nextActionsLoader, action: nextActionsAction, Component: NextActionsPage },
+      { path: `${childPath(ROUTES.projects)}/:projectId?`, loader: projectsLoader, Component: ProjectsPage },
+      { path: childPath(ROUTES.maybe), loader: maybeLoader, Component: MaybePage },
+      { path: childPath(ROUTES.reference), loader: referenceLoader, Component: ReferencePage },
+      placeholderRoute(ROUTES.calender, "Calender"),
       {
-        path: rel(ROUTES.pomodoro),
-        lazy: async () => {
-          const { PomodoroPage } = await import("@/features/pomodoro/PomodoroPage");
-          return { Component: PomodoroPage };
-        },
+        path: childPath(ROUTES.pomodoro),
+        lazy: () => import("@/features/pomodoro/PomodoroPage").then(({ PomodoroPage }) => ({ Component: PomodoroPage })),
       },
-      { path: rel(ROUTES.habits), element: <PlaceholderPage title="Habits" /> },
-      { path: rel(ROUTES.review), element: <PlaceholderPage title="Review" /> },
-      { path: rel(ROUTES.reports), element: <PlaceholderPage title="Reports" /> },
-      { path: rel(ROUTES.profile), element: <PlaceholderPage title="Profile" /> },
+      placeholderRoute(ROUTES.habits, "Habits"),
+      placeholderRoute(ROUTES.review, "Review"),
+      placeholderRoute(ROUTES.reports, "Reports"),
+      placeholderRoute(ROUTES.profile, "Profile"),
       {
-        path: rel(ROUTES.settings),
-        lazy: async () => {
-          const { SettingsPage } = await import("@/features/settings/SettingsPage");
-          return { Component: SettingsPage };
-        },
+        path: childPath(ROUTES.settings),
+        lazy: () => import("@/features/settings/SettingsPage").then(({ SettingsPage }) => ({ Component: SettingsPage })),
       },
       {
-        path: rel(ROUTES.trash),
+        path: childPath(ROUTES.trash),
         loader: trashLoader,
-        lazy: async () => {
-          const { TrashPage } = await import("@/features/trash/TrashPage");
-          return { Component: TrashPage };
-        },
+        lazy: () => import("@/features/trash/TrashPage").then(({ TrashPage }) => ({ Component: TrashPage })),
       },
       { path: "*", element: <PlaceholderPage title="Page not found" /> },
     ],

@@ -6,6 +6,7 @@ pub mod dates;
 pub mod next_actions;
 pub mod waiting;
 pub mod notes;
+pub mod projects;
 pub mod trash;
 pub mod quick;
 
