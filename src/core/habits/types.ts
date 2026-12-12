@@ -1,4 +1,5 @@
 export type Routine = 'morning' | 'noon' | 'evening' | 'night' | 'anytime'
+export type Frequency = 'weekly' | 'monthly'
 
 export interface HabitStep {
   id: string
@@ -15,7 +16,9 @@ export interface Habit {
   id: string
   title: string
   routine: Routine
+  frequency: Frequency
   days: number[] // weekdays it repeats on, Monday = 0 ... Sunday = 6
+  monthDay: number | null
   reminder: boolean // stored only: nothing fires yet
   createdAt: number
   steps: HabitStep[]
@@ -25,7 +28,9 @@ export interface Habit {
 export interface NewHabit {
   title: string
   routine: Routine
+  frequency: Frequency
   days: number[]
+  monthDay: number | null
   reminder: boolean
   steps: StepInput[]
 }
@@ -33,6 +38,8 @@ export interface NewHabit {
 export interface HabitEdit {
   title: string
   routine: Routine
+  frequency: Frequency
   days: number[]
+  monthDay: number | null
   reminder: boolean
 }

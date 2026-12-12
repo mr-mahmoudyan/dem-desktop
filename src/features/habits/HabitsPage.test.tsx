@@ -37,11 +37,11 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 10, 9, 30))
   habits = [
     {
-      id: 'h1', title: 'Morning', routine: 'morning', days: WEEKDAYS, reminder: false, createdAt: CREATED,
+      id: 'h1', title: 'Morning', routine: 'morning', frequency: 'weekly', days: WEEKDAYS, monthDay: null, reminder: false, createdAt: CREATED,
       steps: asSteps('h1', [{ title: 'Meditation', minutes: 10 }, { title: 'Exercise', minutes: 20 }]),
       checks: ['2026-12-07', '2026-12-08', '2026-12-09'],
     },
-    { id: 'h2', title: 'Read', routine: 'anytime', days: EVERY, reminder: false, createdAt: CREATED, steps: [], checks: [] },
+    { id: 'h2', title: 'Read', routine: 'anytime', frequency: 'weekly', days: EVERY, monthDay: null, reminder: false, createdAt: CREATED, steps: [], checks: [] },
   ]
   repo.list.mockImplementation(async () => habits)
   repo.create.mockImplementation(async (input: NewHabit) => {
@@ -129,7 +129,7 @@ describe('details', () => {
     await user.clear(name)
     await user.type(name, 'Morning ritual')
     await user.tab()
-    await waitFor(() => expect(repo.update).toHaveBeenCalledWith('h1', { title: 'Morning ritual', routine: 'morning', days: WEEKDAYS, reminder: false }))
+    await waitFor(() => expect(repo.update).toHaveBeenCalledWith('h1', { title: 'Morning ritual', routine: 'morning', frequency: 'weekly', days: WEEKDAYS, monthDay: null, reminder: false }))
   })
 
   it('puts the old name back when it is emptied', async () => {
@@ -146,11 +146,24 @@ describe('details', () => {
     const user = userEvent.setup({ advanceTimers: () => {} })
     await mount()
     await user.selectOptions(aside().getByLabelText('Routine'), 'Evening routine')
-    await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', days: WEEKDAYS, reminder: false }))
+    await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', frequency: 'weekly', days: WEEKDAYS, monthDay: null, reminder: false }))
     await user.selectOptions(aside().getByLabelText('Repeat'), 'Every day')
-    await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', days: EVERY, reminder: false }))
+    await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', frequency: 'weekly', days: EVERY, monthDay: null, reminder: false }))
     await user.click(aside().getByRole('switch', { name: 'Reminder' }))
-    await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', days: EVERY, reminder: true }))
+    await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', frequency: 'weekly', days: EVERY, monthDay: null, reminder: true }))
+  })
+
+  it('switches to monthly and edits the scheduled day', async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} })
+    await mount()
+    await user.selectOptions(aside().getByLabelText('Repeat'), 'Monthly')
+    await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', {
+      title: 'Morning', routine: 'morning', frequency: 'monthly', days: WEEKDAYS, monthDay: 10, reminder: false,
+    }))
+    await user.selectOptions(aside().getByLabelText('Day of month'), '31')
+    await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', {
+      title: 'Morning', routine: 'morning', frequency: 'monthly', days: WEEKDAYS, monthDay: 31, reminder: false,
+    }))
   })
 
   it('opens the day picker for a custom repeat and keeps at least one day', async () => {
@@ -159,7 +172,7 @@ describe('details', () => {
     expect(aside().queryByRole('group', { name: 'Days' })).toBeNull()
     await user.selectOptions(aside().getByLabelText('Repeat'), 'Custom')
     await user.click(within(aside().getByRole('group', { name: 'Days' })).getByRole('button', { name: 'Sat' }))
-    await waitFor(() => expect(repo.update).toHaveBeenCalledWith('h1', { title: 'Morning', routine: 'morning', days: [0, 1, 2, 3, 4, 5], reminder: false }))
+    await waitFor(() => expect(repo.update).toHaveBeenCalledWith('h1', { title: 'Morning', routine: 'morning', frequency: 'weekly', days: [0, 1, 2, 3, 4, 5], monthDay: null, reminder: false }))
   })
 
   it('adds a step with its time, after the existing ones', async () => {
@@ -224,7 +237,7 @@ describe('new habit', () => {
 
     await waitFor(() =>
       expect(repo.create).toHaveBeenCalledWith({
-        title: 'Evening wind-down', routine: 'evening', days: WEEKDAYS, reminder: true,
+        title: 'Evening wind-down', routine: 'evening', frequency: 'weekly', days: WEEKDAYS, monthDay: null, reminder: true,
         steps: [{ title: 'Journal', minutes: 10 }, { title: 'Read', minutes: 20 }],
       }),
     )
@@ -256,7 +269,21 @@ describe('new habit', () => {
     await user.type(d.getByLabelText('Habit name'), 'Drink water')
     expect(d.getByText('No steps')).toBeTruthy()
     await user.click(d.getByRole('button', { name: 'Create habit' }))
-    await waitFor(() => expect(repo.create).toHaveBeenCalledWith({ title: 'Drink water', routine: 'anytime', days: EVERY, reminder: false, steps: [] }))
+    await waitFor(() => expect(repo.create).toHaveBeenCalledWith({ title: 'Drink water', routine: 'anytime', frequency: 'weekly', days: EVERY, monthDay: null, reminder: false, steps: [] }))
+  })
+
+  it('creates a monthly habit for a selected day', async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} })
+    await mount()
+    await user.click(screen.getByRole('button', { name: '+ New habit' }))
+    const d = within(screen.getByRole('dialog', { name: 'New habit' }))
+    await user.type(d.getByLabelText('Habit name'), 'Monthly review')
+    await user.selectOptions(d.getByLabelText('Repeat'), 'Monthly')
+    await user.selectOptions(d.getByLabelText('Day of month'), '31')
+    await user.click(d.getByRole('button', { name: 'Create habit' }))
+    await waitFor(() => expect(repo.create).toHaveBeenCalledWith({
+      title: 'Monthly review', routine: 'anytime', frequency: 'monthly', days: EVERY, monthDay: 31, reminder: false, steps: [],
+    }))
   })
 
   it('closes with Escape or Cancel and creates nothing', async () => {

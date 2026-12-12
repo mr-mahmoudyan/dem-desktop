@@ -8,6 +8,7 @@ import type { Habit, HabitEdit, Routine, StepInput } from '@/core/habits/types'
 import { SectionLabel, inputClass, outlineButton } from '@/features/inbox/ui'
 import { cn } from '@/lib/utils'
 import { DayPicker } from './DayPicker'
+import { MonthDaySelect } from './MonthDaySelect'
 import { ToggleSwitch } from './ToggleSwitch'
 
 const CELL: Record<string, string> = {
@@ -33,8 +34,9 @@ export function HabitAside(props: {
   const [stepTime, setStepTime] = useState('')
   const [stepError, setStepError] = useState<string | null>(null)
 
-  const kind = repeatKind(h.days)
-  const edit = (patch: Partial<HabitEdit>) => props.onSave({ title: h.title, routine: h.routine, days: h.days, reminder: h.reminder, ...patch })
+  const kind = repeatKind(h.days, h.frequency)
+  const edit = (patch: Partial<HabitEdit>) =>
+    props.onSave({ title: h.title, routine: h.routine, frequency: h.frequency, days: h.days, monthDay: h.monthDay, reminder: h.reminder, ...patch })
 
   const commitTitle = () => {
     const t = title.trim()
@@ -77,7 +79,9 @@ export function HabitAside(props: {
             onChange={(e) => {
               const k = e.target.value as RepeatKind
               setCustomOpen(k === 'custom')
-              if (k !== 'custom') edit({ days: daysFor(k) })
+              if (k === 'monthly') edit({ frequency: 'monthly', monthDay: h.monthDay ?? new Date().getDate() })
+              else if (k !== 'custom') edit({ frequency: 'weekly', days: daysFor(k), monthDay: null })
+              else edit({ frequency: 'weekly' })
             }}
             className={cn(inputClass, 'text-foreground')}
           >
@@ -91,7 +95,9 @@ export function HabitAside(props: {
           </select>
         </label>
       </div>
-      {(kind === 'custom' || customOpen) && <DayPicker days={h.days} onChange={(days) => edit({ days })} />}
+      {h.frequency === 'monthly' ? (
+        <MonthDaySelect day={h.monthDay ?? new Date().getDate()} onChange={(monthDay) => edit({ monthDay })} />
+      ) : (kind === 'custom' || customOpen) && <DayPicker days={h.days} onChange={(days) => edit({ days })} />}
 
       <div className="flex flex-col gap-2">
         <SectionLabel>Steps, in order</SectionLabel>

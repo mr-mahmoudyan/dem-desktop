@@ -9,6 +9,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0003_inbox_item.sql"),
     include_str!("../../migrations/0004_organize.sql"),
     include_str!("../../migrations/0005_habits.sql"),
+    include_str!("../../migrations/0006_monthly_habits.sql"),
 ];
 
 pub fn run(conn: &mut Connection) -> Result<(), AppError> {
@@ -43,6 +44,27 @@ mod tests {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
         assert_eq!(version, MIGRATIONS.len() as i64);
+    }
+
+    #[test]
+    fn monthly_repeat_migration_keeps_existing_habits_weekly() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().take(5).enumerate() {
+            conn.execute_batch(sql).unwrap();
+            conn.execute_batch(&format!("PRAGMA user_version = {}", index + 1)).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO habit (id, title, created_at, updated_at) VALUES ('old', 'Old habit', 1, 1)",
+            [],
+        )
+        .unwrap();
+
+        run(&mut conn).unwrap();
+
+        let (frequency, month_day): (String, Option<i64>) = conn
+            .query_row("SELECT frequency, month_day FROM habit WHERE id = 'old'", [], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap();
+        assert_eq!((frequency.as_str(), month_day), ("weekly", None));
     }
 
     #[test]

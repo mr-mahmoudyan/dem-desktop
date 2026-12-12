@@ -1,10 +1,11 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { REPEAT_OPTIONS, ROUTINES, daysFor, parseMinutes, repeatKind, stepsSummary, type RepeatKind } from '@/core/habits/logic'
-import type { NewHabit, Routine } from '@/core/habits/types'
+import type { Frequency, NewHabit, Routine } from '@/core/habits/types'
 import { Field, inputClass, outlineButton } from '@/features/inbox/ui'
 import { cn } from '@/lib/utils'
 import { DayPicker } from './DayPicker'
+import { MonthDaySelect } from './MonthDaySelect'
 import { ToggleSwitch } from './ToggleSwitch'
 
 interface Row {
@@ -15,7 +16,9 @@ interface Row {
 export function NewHabitDialog(props: { error: string | null; onCreate: (input: NewHabit) => Promise<boolean>; onClose: () => void }) {
   const [title, setTitle] = useState('')
   const [routine, setRoutine] = useState<Routine>('anytime')
+  const [frequency, setFrequency] = useState<Frequency>('weekly')
   const [days, setDays] = useState<number[]>(daysFor('every'))
+  const [monthDay, setMonthDay] = useState(new Date().getDate())
   const [reminder, setReminder] = useState(false)
   const [rows, setRows] = useState<Row[]>([{ title: '', time: '' }])
   const [problem, setProblem] = useState<string | null>(null)
@@ -37,7 +40,7 @@ export function NewHabitDialog(props: { error: string | null; onCreate: (input: 
       steps.push({ title: r.title.trim(), minutes })
     }
     setProblem(null)
-    await props.onCreate({ title: name, routine, days, reminder, steps })
+    await props.onCreate({ title: name, routine, frequency, days, monthDay: frequency === 'monthly' ? monthDay : null, reminder, steps })
   }
 
   return (
@@ -70,8 +73,12 @@ export function NewHabitDialog(props: { error: string | null; onCreate: (input: 
           <Field label="Repeat" id="habit-repeat">
             <select
               id="habit-repeat"
-              value={repeatKind(days)}
-              onChange={(e) => e.target.value !== 'custom' && setDays(daysFor(e.target.value as RepeatKind))}
+              value={repeatKind(days, frequency)}
+              onChange={(e) => {
+                const kind = e.target.value as RepeatKind
+                setFrequency(kind === 'monthly' ? 'monthly' : 'weekly')
+                if (kind !== 'custom' && kind !== 'monthly') setDays(daysFor(kind))
+              }}
               className={inputClass}
             >
               {REPEAT_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
@@ -79,7 +86,7 @@ export function NewHabitDialog(props: { error: string | null; onCreate: (input: 
           </Field>
         </div>
 
-        <DayPicker days={days} onChange={setDays} />
+        {frequency === 'monthly' ? <MonthDaySelect day={monthDay} onChange={setMonthDay} /> : <DayPicker days={days} onChange={setDays} />}
 
         <div className="flex flex-col gap-2">
           <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">Steps</span>

@@ -1,4 +1,4 @@
-//! Habits: a routine slot, the weekdays it repeats on, ordered steps, and one check per day done.
+//! Habits: a routine slot, weekly or monthly schedule, ordered steps, and one check per day done.
 //! Streaks and completion are computed in the UI from `checks` (pure TS, tested there).
 //! Pure repositories: no Tauri imports. `now` (Unix ms UTC), `today` ("YYYY-MM-DD", local) and ids are parameters.
 
@@ -42,6 +42,30 @@ impl Routine {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Frequency {
+    #[default]
+    Weekly,
+    Monthly,
+}
+
+impl Frequency {
+    fn as_str(self) -> &'static str {
+        match self {
+            Frequency::Weekly => "weekly",
+            Frequency::Monthly => "monthly",
+        }
+    }
+
+    fn parse(s: &str) -> Frequency {
+        match s {
+            "monthly" => Frequency::Monthly,
+            _ => Frequency::Weekly,
+        }
+    }
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct HabitStep {
@@ -63,8 +87,11 @@ pub struct Habit {
     pub id: String,
     pub title: String,
     pub routine: Routine,
+    pub frequency: Frequency,
     /// Weekdays it repeats on, Monday = 0 ... Sunday = 6, ascending.
     pub days: Vec<u8>,
+    /// Day of month for monthly habits; shorter months use their last day.
+    pub month_day: Option<u8>,
     pub reminder: bool,
     pub created_at: i64,
     pub steps: Vec<HabitStep>,
@@ -77,7 +104,10 @@ pub struct Habit {
 pub struct NewHabit {
     pub title: String,
     pub routine: Routine,
+    #[serde(default)]
+    pub frequency: Frequency,
     pub days: Vec<u8>,
+    pub month_day: Option<u8>,
     pub reminder: bool,
     pub steps: Vec<StepInput>,
 }
@@ -87,7 +117,10 @@ pub struct NewHabit {
 pub struct HabitEdit {
     pub title: String,
     pub routine: Routine,
+    #[serde(default)]
+    pub frequency: Frequency,
     pub days: Vec<u8>,
+    pub month_day: Option<u8>,
     pub reminder: bool,
 }
 
@@ -116,6 +149,16 @@ fn to_mask(days: &[u8]) -> Result<i64> {
 
 fn from_mask(mask: i64) -> Vec<u8> {
     (0u8..7).filter(|d| mask & (1 << d) != 0).collect()
+}
+
+fn validate_schedule(frequency: Frequency, days: &[u8], month_day: Option<u8>) -> Result<i64> {
+    let mask = to_mask(days)?;
+    match (frequency, month_day) {
+        (Frequency::Monthly, Some(1..=31)) => Ok(mask),
+        (Frequency::Monthly, _) => Err(GtdError::Invalid("Pick a day from 1 to 31")),
+        (Frequency::Weekly, None) => Ok(mask),
+        (Frequency::Weekly, Some(_)) => Err(GtdError::Invalid("A monthly day needs a monthly repeat")),
+    }
 }
 
 /// Trims titles, drops steps without a title and checks the time of the rest.
@@ -158,7 +201,17 @@ fn exists(conn: &Connection, id: &str) -> Result<()> {
     if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
 }
 
-fn load(conn: &Connection, id: &str, title: String, routine: String, days: i64, reminder: i64, created_at: i64) -> Result<Habit> {
+fn load(
+    conn: &Connection,
+    id: &str,
+    title: String,
+    routine: String,
+    frequency: String,
+    days: i64,
+    month_day: Option<i64>,
+    reminder: i64,
+    created_at: i64,
+) -> Result<Habit> {
     let mut stmt = conn.prepare("SELECT id, title, minutes FROM habit_step WHERE habit_id = ?1 ORDER BY position, id")?;
     let steps = stmt
         .query_map([id], |r| Ok(HabitStep { id: r.get(0)?, title: r.get(1)?, minutes: r.get(2)? }))?
@@ -169,7 +222,9 @@ fn load(conn: &Connection, id: &str, title: String, routine: String, days: i64, 
         id: id.to_string(),
         title,
         routine: Routine::parse(&routine),
+        frequency: Frequency::parse(&frequency),
         days: from_mask(days),
+        month_day: month_day.map(|day| day as u8),
         reminder: reminder != 0,
         created_at,
         steps,
@@ -177,12 +232,12 @@ fn load(conn: &Connection, id: &str, title: String, routine: String, days: i64, 
     })
 }
 
-const HABIT_SQL: &str = "SELECT id, title, routine, days, reminder, created_at FROM habit WHERE deleted_at IS NULL";
+const HABIT_SQL: &str = "SELECT id, title, routine, frequency, days, month_day, reminder, created_at FROM habit WHERE deleted_at IS NULL";
 
-type RawHabit = (String, String, String, i64, i64, i64);
+type RawHabit = (String, String, String, String, i64, Option<i64>, i64, i64);
 
 fn raw(r: &rusqlite::Row<'_>) -> rusqlite::Result<RawHabit> {
-    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?))
 }
 
 /// Oldest first. The UI groups them by routine.
@@ -190,28 +245,28 @@ pub fn list(conn: &Connection) -> Result<Vec<Habit>> {
     let sql = format!("{HABIT_SQL} ORDER BY created_at, id");
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], raw)?.collect::<std::result::Result<Vec<_>, _>>()?;
-    rows.into_iter().map(|(id, t, r, d, rem, c)| load(conn, &id, t, r, d, rem, c)).collect()
+    rows.into_iter().map(|(id, t, r, f, d, md, rem, c)| load(conn, &id, t, r, f, d, md, rem, c)).collect()
 }
 
 pub fn get(conn: &Connection, id: &str) -> Result<Habit> {
     let sql = format!("{HABIT_SQL} AND id = ?1");
-    let (id, t, r, d, rem, c) = match conn.query_row(&sql, [id], raw) {
+    let (id, t, r, f, d, md, rem, c) = match conn.query_row(&sql, [id], raw) {
         Ok(v) => v,
         Err(rusqlite::Error::QueryReturnedNoRows) => return Err(GtdError::NotFound),
         Err(e) => return Err(e.into()),
     };
-    load(conn, &id, t, r, d, rem, c)
+    load(conn, &id, t, r, f, d, md, rem, c)
 }
 
 /// `step_ids` must hold at least one id per step with a title.
 pub fn create(conn: &Connection, id: &str, step_ids: &[String], input: &NewHabit, now: i64) -> Result<Habit> {
     let title = clean_title(&input.title, "Write a name first", "That name is too long")?;
-    let mask = to_mask(&input.days)?;
+    let mask = validate_schedule(input.frequency, &input.days, input.month_day)?;
     let steps = clean_steps(&input.steps)?;
     let tx = conn.unchecked_transaction()?;
     tx.execute(
-        "INSERT INTO habit (id, title, routine, days, reminder, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
-        params![id, title, input.routine.as_str(), mask, input.reminder as i64, now],
+        "INSERT INTO habit (id, title, routine, frequency, days, month_day, reminder, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        params![id, title, input.routine.as_str(), input.frequency.as_str(), mask, input.month_day.map(i64::from), input.reminder as i64, now],
     )?;
     insert_steps(&tx, id, &steps, step_ids)?;
     tx.commit()?;
@@ -220,10 +275,10 @@ pub fn create(conn: &Connection, id: &str, step_ids: &[String], input: &NewHabit
 
 pub fn update(conn: &Connection, id: &str, edit: &HabitEdit, now: i64) -> Result<()> {
     let title = clean_title(&edit.title, "Write a name first", "That name is too long")?;
-    let mask = to_mask(&edit.days)?;
+    let mask = validate_schedule(edit.frequency, &edit.days, edit.month_day)?;
     let n = conn.execute(
-        "UPDATE habit SET title = ?2, routine = ?3, days = ?4, reminder = ?5, updated_at = ?6 WHERE id = ?1 AND deleted_at IS NULL",
-        params![id, title, edit.routine.as_str(), mask, edit.reminder as i64, now],
+        "UPDATE habit SET title = ?2, routine = ?3, frequency = ?4, days = ?5, month_day = ?6, reminder = ?7, updated_at = ?8 WHERE id = ?1 AND deleted_at IS NULL",
+        params![id, title, edit.routine.as_str(), edit.frequency.as_str(), mask, edit.month_day.map(i64::from), edit.reminder as i64, now],
     )?;
     if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
 }
@@ -281,7 +336,7 @@ mod tests {
     }
 
     fn new_habit(title: &str) -> NewHabit {
-        NewHabit { title: title.into(), routine: Routine::Morning, days: vec![0, 1, 2, 3, 4], reminder: true, steps: vec![step("Meditation", Some(10)), step("Exercise", Some(20))] }
+        NewHabit { title: title.into(), routine: Routine::Morning, frequency: Frequency::Weekly, days: vec![0, 1, 2, 3, 4], month_day: None, reminder: true, steps: vec![step("Meditation", Some(10)), step("Exercise", Some(20))] }
     }
 
     #[test]
@@ -289,10 +344,29 @@ mod tests {
         let c = db();
         let h = create(&c, "h1", &ids(2), &new_habit("  Morning  "), 5).unwrap();
         assert_eq!((h.title.as_str(), h.routine, h.reminder, h.created_at), ("Morning", Routine::Morning, true, 5));
+        assert_eq!((h.frequency, h.month_day), (Frequency::Weekly, None));
         assert_eq!(h.days, [0, 1, 2, 3, 4]);
         let steps: Vec<_> = h.steps.iter().map(|s| (s.title.as_str(), s.minutes)).collect();
         assert_eq!(steps, [("Meditation", Some(10)), ("Exercise", Some(20))]);
         assert!(h.checks.is_empty());
+    }
+
+    #[test]
+    fn monthly_repeat_persists_the_selected_day_and_validates_it() {
+        let c = db();
+        let mut input = new_habit("Monthly review");
+        input.frequency = Frequency::Monthly;
+        input.month_day = Some(31);
+        let h = create(&c, "h1", &ids(2), &input, 5).unwrap();
+        assert_eq!((h.frequency, h.month_day), (Frequency::Monthly, Some(31)));
+
+        input.month_day = None;
+        assert!(matches!(create(&c, "h2", &ids(2), &input, 6), Err(GtdError::Invalid(_))));
+        input.month_day = Some(32);
+        assert!(matches!(create(&c, "h3", &ids(2), &input, 7), Err(GtdError::Invalid(_))));
+        input.frequency = Frequency::Weekly;
+        input.month_day = Some(1);
+        assert!(matches!(create(&c, "h4", &ids(2), &input, 8), Err(GtdError::Invalid(_))));
     }
 
     #[test]
@@ -344,13 +418,13 @@ mod tests {
     fn update_changes_fields_and_validates() {
         let c = db();
         create(&c, "h1", &ids(2), &new_habit("Old"), 5).unwrap();
-        update(&c, "h1", &HabitEdit { title: " New ".into(), routine: Routine::Evening, days: vec![5, 6], reminder: false }, 6).unwrap();
+        update(&c, "h1", &HabitEdit { title: " New ".into(), routine: Routine::Evening, frequency: Frequency::Weekly, days: vec![5, 6], month_day: None, reminder: false }, 6).unwrap();
         let h = get(&c, "h1").unwrap();
         assert_eq!((h.title.as_str(), h.routine, h.reminder), ("New", Routine::Evening, false));
         assert_eq!(h.days, [5, 6]);
         assert_eq!(h.steps.len(), 2); // untouched
 
-        let edit = |t: &str, d: Vec<u8>| HabitEdit { title: t.into(), routine: Routine::Anytime, days: d, reminder: false };
+        let edit = |t: &str, d: Vec<u8>| HabitEdit { title: t.into(), routine: Routine::Anytime, frequency: Frequency::Weekly, days: d, month_day: None, reminder: false };
         assert!(matches!(update(&c, "h1", &edit("", vec![0]), 7), Err(GtdError::Invalid(_))));
         assert!(matches!(update(&c, "h1", &edit("A", vec![]), 7), Err(GtdError::Invalid(_))));
         assert!(matches!(update(&c, "nope", &edit("A", vec![0]), 7), Err(GtdError::NotFound)));

@@ -1,5 +1,5 @@
 import { daysBetween, todayIso } from '../waiting/logic'
-import type { Habit, HabitStep, Routine, StepInput } from './types'
+import type { Frequency, Habit, HabitStep, Routine, StepInput } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -15,20 +15,22 @@ export const ROUTINES: { value: Routine; label: string }[] = [
   { value: 'anytime', label: 'Anytime' },
 ]
 
-export type RepeatKind = 'every' | 'weekdays' | 'custom'
+export type RepeatKind = 'every' | 'weekdays' | 'custom' | 'monthly'
 
 export const REPEAT_OPTIONS: { value: RepeatKind; label: string }[] = [
   { value: 'every', label: 'Every day' },
   { value: 'weekdays', label: 'Weekdays' },
   { value: 'custom', label: 'Custom' },
+  { value: 'monthly', label: 'Monthly' },
 ]
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 const WEEKDAYS = [0, 1, 2, 3, 4]
 
-export const daysFor = (kind: RepeatKind): number[] => (kind === 'weekdays' ? WEEKDAYS : EVERY_DAY)
+export const daysFor = (kind: Exclude<RepeatKind, 'monthly'>): number[] => (kind === 'weekdays' ? WEEKDAYS : EVERY_DAY)
 
-export function repeatKind(days: number[]): RepeatKind {
+export function repeatKind(days: number[], frequency: Frequency = 'weekly'): RepeatKind {
+  if (frequency === 'monthly') return 'monthly'
   const key = [...days].sort().join()
   if (key === EVERY_DAY.join()) return 'every'
   if (key === WEEKDAYS.join()) return 'weekdays'
@@ -89,7 +91,15 @@ function firstDay(h: Habit): string {
   return h.checks.reduce((min, d) => (d < min ? d : min), createdOn(h))
 }
 
-export const isScheduled = (h: Pick<Habit, 'days'>, iso: string) => h.days.includes(weekdayIndex(iso))
+export function isScheduled(h: Pick<Habit, 'frequency' | 'days' | 'monthDay'>, iso: string): boolean {
+  if (h.frequency === 'monthly') {
+    if (h.monthDay === null) return false
+    const { y, m, d } = utc(iso)
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate()
+    return d === Math.min(h.monthDay, lastDay)
+  }
+  return h.days.includes(weekdayIndex(iso))
+}
 
 /**
  * Days in a row, counting back from today, on which the habit was done. Days it does not repeat on are skipped.
