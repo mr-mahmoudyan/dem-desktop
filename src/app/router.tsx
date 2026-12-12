@@ -16,6 +16,8 @@ import { referenceLoader } from "@/features/reference/referenceRoute";
 import { QuickCapturePage } from "@/features/quick-capture/QuickCapturePage";
 import { ProjectsPage } from "@/features/projects/ProjectsPage";
 import { projectsLoader } from "@/features/projects/projectsRoute";
+import { HabitsPage } from "@/features/habits/HabitsPage";
+import { habitsLoader } from "@/features/habits/habitsRoute";
 
 const childPath = (path: string) => path.slice(1);
 const placeholderRoute = (path: string, title: string) => ({
@@ -42,7 +44,7 @@ export const router = createBrowserRouter([
         path: childPath(ROUTES.pomodoro),
         lazy: () => import("@/features/pomodoro/PomodoroPage").then(({ PomodoroPage }) => ({ Component: PomodoroPage })),
       },
-      placeholderRoute(ROUTES.habits, "Habits"),
+      { path: `${childPath(ROUTES.habits)}/:habitId?`, loader: habitsLoader, Component: HabitsPage },
       placeholderRoute(ROUTES.review, "Review"),
       placeholderRoute(ROUTES.reports, "Reports"),
       placeholderRoute(ROUTES.profile, "Profile"),

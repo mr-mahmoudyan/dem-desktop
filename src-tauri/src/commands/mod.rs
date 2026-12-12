@@ -1,3 +1,4 @@
+pub mod habits;
 pub mod inbox;
 pub mod next_actions;
 pub mod projects;

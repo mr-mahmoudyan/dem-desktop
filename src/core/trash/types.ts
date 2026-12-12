@@ -1,4 +1,4 @@
-export type TrashKind = 'inbox' | 'task' | 'project' | 'note'
+export type TrashKind = 'inbox' | 'task' | 'project' | 'note' | 'habit'
 
 export interface TrashRow {
   kind: TrashKind

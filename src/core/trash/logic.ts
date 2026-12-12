@@ -14,7 +14,7 @@ export function daysLeftLabel(n: number): string {
   return `${n} ${n === 1 ? 'day' : 'days'} left`
 }
 
-export const KIND_LABEL: Record<TrashKind, string> = { inbox: 'Inbox', task: 'Task', project: 'Project', note: 'Note' }
+export const KIND_LABEL: Record<TrashKind, string> = { inbox: 'Inbox', task: 'Task', project: 'Project', note: 'Note', habit: 'Habit' }
 
 export const TRASH_FILTERS: { value: TrashKind | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -22,6 +22,7 @@ export const TRASH_FILTERS: { value: TrashKind | 'all'; label: string }[] = [
   { value: 'task', label: 'Tasks' },
   { value: 'project', label: 'Projects' },
   { value: 'note', label: 'Notes' },
+  { value: 'habit', label: 'Habits' },
 ]
 
 export const shortDate = (ms: number) => {

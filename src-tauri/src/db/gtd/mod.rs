@@ -3,6 +3,7 @@
 
 pub mod clarify;
 pub mod dates;
+pub mod habits;
 pub mod next_actions;
 pub mod waiting;
 pub mod notes;

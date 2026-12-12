@@ -1,4 +1,4 @@
-//! Trash: soft-deleted inbox items, tasks, projects and notes. Kept 14 days, then purged.
+//! Trash: soft-deleted inbox items, tasks, projects, notes and habits. Kept 14 days, then purged.
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ pub const RETENTION_MS: i64 = 14 * 24 * 60 * 60 * 1000;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum TrashKind { Inbox, Task, Project, Note }
+pub enum TrashKind { Inbox, Task, Project, Note, Habit }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -21,7 +21,7 @@ pub struct TrashRow {
     pub from_project: Option<String>,
     pub deleted_at: i64,
     pub expires_at: i64,
-    /// "Next actions", "Waiting for", "Maybe one day", "Inbox", "Projects", "Reference"
+    /// "Next actions", "Waiting for", "Maybe one day", "Inbox", "Projects", "Reference", "Habits"
     pub restores_to: &'static str,
     pub notes: String,
 }
@@ -87,6 +87,15 @@ pub fn list(conn: &Connection, q: &TrashQuery) -> Result<Vec<TrashRow>> {
             out.push(TrashRow { kind: TrashKind::Note, id, title, from_project: project, deleted_at, expires_at: deleted_at + RETENTION_MS, restores_to: "Reference", notes: body });
         }
     }
+    if want(TrashKind::Habit) {
+        let sql = format!("SELECT id, title, deleted_at FROM habit WHERE deleted_at IS NOT NULL{}", search("title"));
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(args(&pattern)), |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))?;
+        for r in rows {
+            let (id, title, deleted_at) = r?;
+            out.push(TrashRow { kind: TrashKind::Habit, id, title, from_project: None, deleted_at, expires_at: deleted_at + RETENTION_MS, restores_to: "Habits", notes: String::new() });
+        }
+    }
     out.sort_by(|a, b| b.deleted_at.cmp(&a.deleted_at).then_with(|| a.id.cmp(&b.id)));
     Ok(out)
 }
@@ -105,6 +114,7 @@ pub fn restore(conn: &Connection, kind: TrashKind, id: &str, now: i64) -> Result
         TrashKind::Task => "UPDATE task SET deleted_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NOT NULL AND moved_to_inbox_at IS NULL",
         TrashKind::Project => "UPDATE project SET deleted_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NOT NULL",
         TrashKind::Note => "UPDATE note SET deleted_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NOT NULL",
+        TrashKind::Habit => "UPDATE habit SET deleted_at = NULL, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NOT NULL",
     };
     let n = conn.execute(sql, params![id, now])?;
     if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
@@ -144,6 +154,9 @@ pub fn delete_now(conn: &Connection, kind: TrashKind, id: &str) -> Result<()> {
         TrashKind::Note => ("SELECT COUNT(*) FROM note WHERE id = ?1 AND deleted_at IS NOT NULL",
             Some("SELECT file_path FROM note_attachment WHERE note_id = ?1"),
             &["DELETE FROM note_attachment WHERE note_id = ?1", "DELETE FROM note_tag WHERE note_id = ?1", "DELETE FROM note WHERE id = ?1"]),
+        TrashKind::Habit => ("SELECT COUNT(*) FROM habit WHERE id = ?1 AND deleted_at IS NOT NULL",
+            None,
+            &["DELETE FROM habit_check WHERE habit_id = ?1", "DELETE FROM habit_step WHERE habit_id = ?1", "DELETE FROM habit WHERE id = ?1"]),
     };
     let n: i64 = conn.query_row(exists_sql, [id], |r| r.get(0))?;
     if n == 0 { return Err(GtdError::NotFound); }
@@ -162,6 +175,7 @@ fn expired(conn: &Connection, cutoff: i64) -> Result<Vec<(TrashKind, String)>> {
         (TrashKind::Task, "SELECT id FROM task WHERE deleted_at IS NOT NULL AND deleted_at <= ?1"),
         (TrashKind::Project, "SELECT id FROM project WHERE deleted_at IS NOT NULL AND deleted_at <= ?1"),
         (TrashKind::Note, "SELECT id FROM note WHERE deleted_at IS NOT NULL AND deleted_at <= ?1"),
+        (TrashKind::Habit, "SELECT id FROM habit WHERE deleted_at IS NOT NULL AND deleted_at <= ?1"),
     ] {
         let mut stmt = conn.prepare(sql)?;
         let rows = stmt.query_map([cutoff], |r| r.get::<_, String>(0))?;

@@ -81,6 +81,22 @@ describe('Trash page', () => {
     expect(screen.getByText(/Nothing matches/)).toBeTruthy()
   })
 
+  it('shows and filters trashed habits', async () => {
+    rows = [
+      r('habit', 'h1', 'Morning routine', 4, { restoresTo: 'Habits' }),
+      r('note', 'n1', 'Wifi codes', 4),
+    ]
+    const user = userEvent.setup()
+    mount()
+
+    expect(await screen.findByText('Morning routine', { selector: 'span' })).toBeTruthy()
+    expect(screen.getByText(/^Habit · deleted/)).toBeTruthy()
+    expect(within(screen.getByRole('complementary')).getAllByText('Habit')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Habits' }))
+    expect(screen.getByText('Morning routine', { selector: 'span' })).toBeTruthy()
+    expect(screen.queryByText('Wifi codes', { selector: 'span' })).toBeNull()
+  })
+
   it('Restore tells where the item went', async () => {
     const user = userEvent.setup()
     mount()

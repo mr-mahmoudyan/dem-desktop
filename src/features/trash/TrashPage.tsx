@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckSquare, File, FolderKanban, Inbox, StickyNote, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CheckSquare, File, FolderKanban, Inbox, Repeat, StickyNote, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useLoaderData, useNavigate } from 'react-router'
 import { KIND_LABEL, TRASH_FILTERS, countLabel, daysLeft, daysLeftLabel, detailSubtitle, fullDate, groupTrash, rowSubtitle, shortDate } from '@/core/trash/logic'
@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { trashRepository as repo } from '@/platform/trashRepository'
 import type { trashLoader } from './trashRoute'
 
-const ICONS: Record<TrashKind, LucideIcon> = { inbox: Inbox, task: CheckSquare, project: FolderKanban, note: StickyNote }
+const ICONS: Record<TrashKind, LucideIcon> = { inbox: Inbox, task: CheckSquare, project: FolderKanban, note: StickyNote, habit: Repeat }
 const key = (r: Pick<TrashRow, 'kind' | 'id'>) => `${r.kind}:${r.id}`
 
 function Group(props: { title: string; rows: TrashRow[]; now: number; selected: string | null; onSelect: (k: string) => void; onRestore: (r: TrashRow) => void }) {

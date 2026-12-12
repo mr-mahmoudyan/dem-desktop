@@ -8,6 +8,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0002_sessions.sql"),
     include_str!("../../migrations/0003_inbox_item.sql"),
     include_str!("../../migrations/0004_organize.sql"),
+    include_str!("../../migrations/0005_habits.sql"),
 ];
 
 pub fn run(conn: &mut Connection) -> Result<(), AppError> {
