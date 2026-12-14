@@ -5,12 +5,15 @@
   "windows": [
     "main",
     "mini",
-    "quick-capture"
+    "popover",
+    "quick-capture",
+    "next-actions"
   ],
   "permissions": [
     "core:default",
     "dialog:allow-open",
     "notification:default",
-    "core:window:allow-start-dragging"
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-fullscreen"
   ]
 }

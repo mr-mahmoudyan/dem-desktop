@@ -3,10 +3,10 @@
 //! Waiting-for and Maybe-one-day tasks are not counted. A project's "On hold" is status `someday`.
 //! Pure repositories: no Tauri imports. `now` (Unix ms UTC) and ids are parameters.
 
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
-use super::{check_len, project_exists, GtdError, Result, MAX_NOTES_CHARS, MAX_TITLE_CHARS};
+use super::{GtdError, MAX_NOTES_CHARS, MAX_TITLE_CHARS, Result, check_len, project_exists};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -106,7 +106,9 @@ fn get_row(conn: &Connection, id: &str) -> Result<ProjectRow> {
 
 /// Projects with the given status, newest first.
 pub fn list(conn: &Connection, status: ProjectStatus) -> Result<Vec<ProjectRow>> {
-    let sql = format!("{ROW_SQL} WHERE p.deleted_at IS NULL AND p.status = ?1 ORDER BY p.created_at DESC, p.id DESC");
+    let sql = format!(
+        "{ROW_SQL} WHERE p.deleted_at IS NULL AND p.status = ?1 ORDER BY p.created_at DESC, p.id DESC"
+    );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([status.as_str()], row)?;
     Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
@@ -114,7 +116,9 @@ pub fn list(conn: &Connection, status: ProjectStatus) -> Result<Vec<ProjectRow>>
 
 pub fn detail(conn: &Connection, id: &str, since_week: i64) -> Result<ProjectDetail> {
     let row = get_row(conn, id)?;
-    let outcome: String = conn.query_row("SELECT notes FROM project WHERE id = ?1", [id], |r| r.get(0))?;
+    let outcome: String = conn.query_row("SELECT notes FROM project WHERE id = ?1", [id], |r| {
+        r.get(0)
+    })?;
     let week_ms: i64 = conn.query_row(
         "SELECT COALESCE(SUM(f.focused_ms), 0) FROM focus_session f JOIN task t ON t.id = f.task_id
          WHERE t.project_id = ?1 AND f.kind = 'focus' AND f.ended_at IS NOT NULL AND f.started_at >= ?2",
@@ -140,7 +144,12 @@ pub fn detail(conn: &Connection, id: &str, since_week: i64) -> Result<ProjectDet
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
-    Ok(ProjectDetail { row, outcome, week_ms, tasks })
+    Ok(ProjectDetail {
+        row,
+        outcome,
+        week_ms,
+        tasks,
+    })
 }
 
 fn clean_title(title: &str) -> Result<String> {
@@ -169,7 +178,11 @@ pub fn update(conn: &Connection, id: &str, edit: &ProjectEdit, now: i64) -> Resu
         "UPDATE project SET title = ?2, notes = ?3, updated_at = ?4 WHERE id = ?1 AND deleted_at IS NULL",
         params![id, title, outcome, now],
     )?;
-    if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
+    if n == 0 {
+        Err(GtdError::NotFound)
+    } else {
+        Ok(())
+    }
 }
 
 pub fn set_status(conn: &Connection, id: &str, status: ProjectStatus, now: i64) -> Result<()> {
@@ -177,7 +190,11 @@ pub fn set_status(conn: &Connection, id: &str, status: ProjectStatus, now: i64) 
         "UPDATE project SET status = ?2, updated_at = ?3 WHERE id = ?1 AND deleted_at IS NULL",
         params![id, status.as_str(), now],
     )?;
-    if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
+    if n == 0 {
+        Err(GtdError::NotFound)
+    } else {
+        Ok(())
+    }
 }
 
 /// Soft delete. Restoring and purging go through `trash`.
@@ -186,18 +203,34 @@ pub fn trash(conn: &Connection, id: &str, now: i64) -> Result<()> {
         "UPDATE project SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
         params![id, now],
     )?;
-    if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
+    if n == 0 {
+        Err(GtdError::NotFound)
+    } else {
+        Ok(())
+    }
 }
 
 /// A new Next action inside the project.
-pub fn add_task(conn: &Connection, project_id: &str, task_id: &str, title: &str, now: i64) -> Result<ProjectTask> {
+pub fn add_task(
+    conn: &Connection,
+    project_id: &str,
+    task_id: &str,
+    title: &str,
+    now: i64,
+) -> Result<ProjectTask> {
     project_exists(conn, project_id)?;
     let title = clean_title(title).map_err(|_| GtdError::Invalid("Write a title first"))?;
     conn.execute(
         "INSERT INTO task (id, title, status, project_id, created_at, updated_at) VALUES (?1, ?2, 'next', ?3, ?4, ?4)",
         params![task_id, title, project_id, now],
     )?;
-    Ok(ProjectTask { id: task_id.to_string(), title, done: false, focused_ms: 0, created_at: now })
+    Ok(ProjectTask {
+        id: task_id.to_string(),
+        title,
+        done: false,
+        focused_ms: 0,
+        created_at: now,
+    })
 }
 
 #[cfg(test)]
@@ -207,7 +240,11 @@ mod tests {
     use super::*;
 
     fn in_project(c: &Connection, id: &str, project_id: &str) {
-        c.execute("UPDATE task SET project_id = ?2 WHERE id = ?1", params![id, project_id]).unwrap();
+        c.execute(
+            "UPDATE task SET project_id = ?2 WHERE id = ?1",
+            params![id, project_id],
+        )
+        .unwrap();
     }
 
     #[test]
@@ -238,11 +275,16 @@ mod tests {
         project(&c, "p2", "New");
         project(&c, "p3", "Paused");
         project(&c, "p4", "Gone");
-        c.execute("UPDATE project SET created_at = 5 WHERE id = 'p2'", []).unwrap();
+        c.execute("UPDATE project SET created_at = 5 WHERE id = 'p2'", [])
+            .unwrap();
         set_status(&c, "p3", ProjectStatus::Someday, 9).unwrap();
         trash(&c, "p4", 9).unwrap();
 
-        let active: Vec<_> = list(&c, ProjectStatus::Active).unwrap().into_iter().map(|r| r.id).collect();
+        let active: Vec<_> = list(&c, ProjectStatus::Active)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
         assert_eq!(active, ["p2", "p1"]);
         assert_eq!(list(&c, ProjectStatus::Someday).unwrap()[0].id, "p3");
         assert!(list(&c, ProjectStatus::Done).unwrap().is_empty());
@@ -259,10 +301,19 @@ mod tests {
         for id in ["a", "b", "x", "w"] {
             in_project(&c, id, "p1");
         }
-        c.execute("UPDATE task SET deleted_at = 1 WHERE id = 'x'", []).unwrap();
-        c.execute("UPDATE project SET notes = 'Site is live' WHERE id = 'p1'", []).unwrap();
+        c.execute("UPDATE task SET deleted_at = 1 WHERE id = 'x'", [])
+            .unwrap();
+        c.execute(
+            "UPDATE project SET notes = 'Site is live' WHERE id = 'p1'",
+            [],
+        )
+        .unwrap();
         // started_at: 100 (before the week), 1000 and 2000 (inside)
-        for (id, task_id, started, ms) in [("f1", "a", 100, 60_000), ("f2", "a", 1000, 120_000), ("f3", "b", 2000, 30_000)] {
+        for (id, task_id, started, ms) in [
+            ("f1", "a", 100, 60_000),
+            ("f2", "a", 1000, 120_000),
+            ("f3", "b", 2000, 30_000),
+        ] {
             c.execute(
                 "INSERT INTO focus_session (id, task_id, kind, planned_seconds, started_at, ended_at, outcome, focused_ms)
                  VALUES (?1, ?2, 'focus', 1500, ?3, ?3 + 1, 'completed', ?4)",
@@ -274,28 +325,78 @@ mod tests {
         assert_eq!(d.outcome, "Site is live");
         assert_eq!(d.row.focused_ms, 210_000);
         assert_eq!(d.week_ms, 150_000); // the session at 1000 counts: the week starts at or before it
-        let titles: Vec<_> = d.tasks.iter().map(|t| (t.title.as_str(), t.done, t.focused_ms)).collect();
-        assert_eq!(titles, [("First", true, 180_000), ("Second", false, 30_000)]);
+        let titles: Vec<_> = d
+            .tasks
+            .iter()
+            .map(|t| (t.title.as_str(), t.done, t.focused_ms))
+            .collect();
+        assert_eq!(
+            titles,
+            [("First", true, 180_000), ("Second", false, 30_000)]
+        );
     }
 
     #[test]
     fn create_trims_and_rejects_empty_or_long_names() {
         let c = db();
         let p = create(&c, "p1", "  DEM app  ", 7).unwrap();
-        assert_eq!((p.title.as_str(), p.created_at, p.task_total), ("DEM app", 7, 0));
-        assert!(matches!(create(&c, "p2", "   ", 7), Err(GtdError::Invalid(_))));
-        assert!(matches!(create(&c, "p3", &"x".repeat(MAX_TITLE_CHARS + 1), 7), Err(GtdError::Invalid(_))));
+        assert_eq!(
+            (p.title.as_str(), p.created_at, p.task_total),
+            ("DEM app", 7, 0)
+        );
+        assert!(matches!(
+            create(&c, "p2", "   ", 7),
+            Err(GtdError::Invalid(_))
+        ));
+        assert!(matches!(
+            create(&c, "p3", &"x".repeat(MAX_TITLE_CHARS + 1), 7),
+            Err(GtdError::Invalid(_))
+        ));
     }
 
     #[test]
     fn update_saves_title_and_outcome_and_validates() {
         let c = db();
         project(&c, "p1", "Old");
-        update(&c, "p1", &ProjectEdit { title: " New ".into(), outcome: " Done means live ".into() }, 5).unwrap();
+        update(
+            &c,
+            "p1",
+            &ProjectEdit {
+                title: " New ".into(),
+                outcome: " Done means live ".into(),
+            },
+            5,
+        )
+        .unwrap();
         let d = detail(&c, "p1", 0).unwrap();
-        assert_eq!((d.row.title.as_str(), d.outcome.as_str()), ("New", "Done means live"));
-        assert!(matches!(update(&c, "p1", &ProjectEdit { title: "".into(), outcome: "".into() }, 5), Err(GtdError::Invalid(_))));
-        assert!(matches!(update(&c, "nope", &ProjectEdit { title: "A".into(), outcome: "".into() }, 5), Err(GtdError::NotFound)));
+        assert_eq!(
+            (d.row.title.as_str(), d.outcome.as_str()),
+            ("New", "Done means live")
+        );
+        assert!(matches!(
+            update(
+                &c,
+                "p1",
+                &ProjectEdit {
+                    title: "".into(),
+                    outcome: "".into()
+                },
+                5
+            ),
+            Err(GtdError::Invalid(_))
+        ));
+        assert!(matches!(
+            update(
+                &c,
+                "nope",
+                &ProjectEdit {
+                    title: "A".into(),
+                    outcome: "".into()
+                },
+                5
+            ),
+            Err(GtdError::NotFound)
+        ));
     }
 
     #[test]
@@ -308,7 +409,10 @@ mod tests {
         trash(&c, "p1", 6).unwrap();
         assert!(matches!(get_row(&c, "p1"), Err(GtdError::NotFound)));
         assert!(matches!(trash(&c, "p1", 7), Err(GtdError::NotFound)));
-        assert!(matches!(set_status(&c, "p1", ProjectStatus::Active, 7), Err(GtdError::NotFound)));
+        assert!(matches!(
+            set_status(&c, "p1", ProjectStatus::Active, 7),
+            Err(GtdError::NotFound)
+        ));
 
         trash_mod::restore(&c, trash_mod::TrashKind::Project, "p1", 8).unwrap();
         assert_eq!(get_row(&c, "p1").unwrap().status, ProjectStatus::Done); // comes back as it was
@@ -323,10 +427,18 @@ mod tests {
 
         let d = detail(&c, "p1", 0).unwrap();
         assert_eq!(d.tasks.len(), 1);
-        let status: String = c.query_row("SELECT status FROM task WHERE id = 't1'", [], |r| r.get(0)).unwrap();
+        let status: String = c
+            .query_row("SELECT status FROM task WHERE id = 't1'", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(status, "next");
 
-        assert!(matches!(add_task(&c, "p1", "t2", "  ", 9), Err(GtdError::Invalid(_))));
-        assert!(matches!(add_task(&c, "nope", "t3", "A", 9), Err(GtdError::Invalid(_))));
+        assert!(matches!(
+            add_task(&c, "p1", "t2", "  ", 9),
+            Err(GtdError::Invalid(_))
+        ));
+        assert!(matches!(
+            add_task(&c, "nope", "t3", "A", 9),
+            Err(GtdError::Invalid(_))
+        ));
     }
 }

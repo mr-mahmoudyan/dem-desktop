@@ -51,7 +51,8 @@ mod tests {
         let mut conn = Connection::open_in_memory().unwrap();
         for (index, sql) in MIGRATIONS.iter().take(5).enumerate() {
             conn.execute_batch(sql).unwrap();
-            conn.execute_batch(&format!("PRAGMA user_version = {}", index + 1)).unwrap();
+            conn.execute_batch(&format!("PRAGMA user_version = {}", index + 1))
+                .unwrap();
         }
         conn.execute(
             "INSERT INTO habit (id, title, created_at, updated_at) VALUES ('old', 'Old habit', 1, 1)",
@@ -62,7 +63,11 @@ mod tests {
         run(&mut conn).unwrap();
 
         let (frequency, month_day): (String, Option<i64>) = conn
-            .query_row("SELECT frequency, month_day FROM habit WHERE id = 'old'", [], |row| Ok((row.get(0)?, row.get(1)?)))
+            .query_row(
+                "SELECT frequency, month_day FROM habit WHERE id = 'old'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
             .unwrap();
         assert_eq!((frequency.as_str(), month_day), ("weekly", None));
     }

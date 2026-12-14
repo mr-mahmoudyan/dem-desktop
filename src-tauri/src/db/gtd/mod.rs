@@ -5,11 +5,11 @@ pub mod clarify;
 pub mod dates;
 pub mod habits;
 pub mod next_actions;
-pub mod waiting;
 pub mod notes;
 pub mod projects;
-pub mod trash;
 pub mod quick;
+pub mod trash;
+pub mod waiting;
 
 use std::fmt;
 
@@ -22,10 +22,14 @@ pub enum GtdError {
 }
 
 impl From<rusqlite::Error> for GtdError {
-    fn from(e: rusqlite::Error) -> Self { GtdError::Db(e) }
+    fn from(e: rusqlite::Error) -> Self {
+        GtdError::Db(e)
+    }
 }
 impl From<std::io::Error> for GtdError {
-    fn from(e: std::io::Error) -> Self { GtdError::Io(e) }
+    fn from(e: std::io::Error) -> Self {
+        GtdError::Io(e)
+    }
 }
 impl fmt::Display for GtdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -52,7 +56,10 @@ impl GtdError {
 
 /// Errors cross into the webview as plain strings; details are logged here, never sent.
 impl serde::Serialize for GtdError {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
         if matches!(self, GtdError::Db(_) | GtdError::Io(_)) {
             eprintln!("[dem] {self}");
         }
@@ -66,23 +73,40 @@ pub const MAX_TITLE_CHARS: usize = 1000;
 pub const MAX_NOTES_CHARS: usize = 20_000;
 
 pub(crate) fn check_len(s: &str, max: usize, msg: &'static str) -> Result<()> {
-    if s.chars().count() > max { Err(GtdError::Invalid(msg)) } else { Ok(()) }
+    if s.chars().count() > max {
+        Err(GtdError::Invalid(msg))
+    } else {
+        Ok(())
+    }
 }
 
 /// `%term%` for LIKE ... ESCAPE '\', with wildcards in the term taken literally.
 pub(crate) fn like(s: &str) -> String {
-    format!("%{}%", s.trim().replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))
+    format!(
+        "%{}%",
+        s.trim()
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
+    )
 }
 
 pub(crate) fn project_exists(conn: &rusqlite::Connection, id: &str) -> Result<()> {
     let n: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM project WHERE id = ?1 AND deleted_at IS NULL", [id], |r| r.get(0))?;
-    if n == 0 { Err(GtdError::Invalid("That project no longer exists")) } else { Ok(()) }
+        "SELECT COUNT(*) FROM project WHERE id = ?1 AND deleted_at IS NULL",
+        [id],
+        |r| r.get(0),
+    )?;
+    if n == 0 {
+        Err(GtdError::Invalid("That project no longer exists"))
+    } else {
+        Ok(())
+    }
 }
 
 #[cfg(test)]
 pub(crate) mod testutil {
-    use rusqlite::{params, Connection};
+    use rusqlite::{Connection, params};
 
     /// Fresh in-memory DB with every migration applied and foreign keys on.
     pub fn db() -> Connection {
@@ -93,7 +117,11 @@ pub(crate) mod testutil {
     }
 
     pub fn project(c: &Connection, id: &str, title: &str) {
-        c.execute("INSERT INTO project (id, title, created_at, updated_at) VALUES (?1, ?2, 1, 1)", params![id, title]).unwrap();
+        c.execute(
+            "INSERT INTO project (id, title, created_at, updated_at) VALUES (?1, ?2, 1, 1)",
+            params![id, title],
+        )
+        .unwrap();
     }
 
     pub fn task(c: &Connection, id: &str, title: &str, status: &str, created: i64) {

@@ -1,11 +1,14 @@
+mod chime;
 mod commands;
 mod db;
 mod error;
-mod chime;
+mod next_actions_window;
+mod popover;
+mod popover_logic;
+mod quick_capture;
 mod session_guard;
 mod session_watch;
 mod tray;
-mod quick_capture;
 
 use std::sync::Arc;
 
@@ -137,6 +140,7 @@ pub fn run() {
             commands::sessions::session_start,
             commands::sessions::session_pause,
             commands::sessions::session_resume,
+            commands::sessions::session_extend,
             commands::sessions::session_finish,
             commands::stats::focus_stats,
             tray::timer_snapshot,
@@ -144,6 +148,12 @@ pub fn run() {
             tray::show_main_window,
             tray::quit_app,
             tray::set_floating_visible,
+            popover::show_popover,
+            popover::hide_popover,
+            popover::open_main_at,
+            popover::open_quick_capture,
+            next_actions_window::show_next_actions_window,
+            next_actions_window::hide_next_actions_window,
             quick_capture::quick_capture_text,
             quick_capture::quick_capture_files,
             quick_capture::hide_quick_capture,

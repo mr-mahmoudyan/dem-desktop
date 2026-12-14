@@ -26,5 +26,6 @@ export const MAIN_NAV: NavItem[] = [
 
 export const FOOT_NAV: NavItem[] = [
   { id: "profile", label: "Profile", to: ROUTES.profile, icon: "profile", enabled: true },
+  { id: "trash", label: "Trash", to: ROUTES.trash, icon: "trash", enabled: true },
   { id: "settings", label: "Settings", to: ROUTES.settings, icon: "settings", enabled: true },
 ];

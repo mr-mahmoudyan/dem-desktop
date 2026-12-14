@@ -1,17 +1,23 @@
 use std::sync::Arc;
 use tauri::State;
 
-use crate::db::gtd::next_actions::{self, Quadrant, Subtask, TaskEdit, TaskQuery, TaskRow};
 use crate::db::gtd::GtdError;
-use crate::db::{new_id, now_ms, Db};
+use crate::db::gtd::next_actions::{self, Quadrant, Subtask, TaskEdit, TaskQuery, TaskRow};
+use crate::db::{Db, new_id, now_ms};
 
 #[tauri::command]
-pub fn next_list(db: State<'_, Arc<Db>>, query: Option<TaskQuery>) -> Result<Vec<TaskRow>, GtdError> {
+pub fn next_list(
+    db: State<'_, Arc<Db>>,
+    query: Option<TaskQuery>,
+) -> Result<Vec<TaskRow>, GtdError> {
     db.with_error(|c| next_actions::list_next(c, &query.unwrap_or_default()))
 }
 
 #[tauri::command]
-pub fn next_done_list(db: State<'_, Arc<Db>>, query: Option<TaskQuery>) -> Result<Vec<TaskRow>, GtdError> {
+pub fn next_done_list(
+    db: State<'_, Arc<Db>>,
+    query: Option<TaskQuery>,
+) -> Result<Vec<TaskRow>, GtdError> {
     db.with_error(|c| next_actions::list_done(c, &query.unwrap_or_default()))
 }
 
@@ -31,12 +37,20 @@ pub fn next_reopen(db: State<'_, Arc<Db>>, id: String) -> Result<TaskRow, GtdErr
 }
 
 #[tauri::command]
-pub fn next_set_quadrant(db: State<'_, Arc<Db>>, id: String, quadrant: Quadrant) -> Result<TaskRow, GtdError> {
+pub fn next_set_quadrant(
+    db: State<'_, Arc<Db>>,
+    id: String,
+    quadrant: Quadrant,
+) -> Result<TaskRow, GtdError> {
     db.with_error(|c| next_actions::set_quadrant(c, &id, quadrant, now_ms()))
 }
 
 #[tauri::command]
-pub fn next_update(db: State<'_, Arc<Db>>, id: String, edit: TaskEdit) -> Result<TaskRow, GtdError> {
+pub fn next_update(
+    db: State<'_, Arc<Db>>,
+    id: String,
+    edit: TaskEdit,
+) -> Result<TaskRow, GtdError> {
     db.with_error(|c| next_actions::update_details(c, &id, &edit, now_ms()))
 }
 
@@ -46,7 +60,10 @@ pub fn next_back_to_inbox(db: State<'_, Arc<Db>>, id: String) -> Result<(), GtdE
 }
 
 #[tauri::command]
-pub fn someday_list(db: State<'_, Arc<Db>>, query: Option<TaskQuery>) -> Result<Vec<TaskRow>, GtdError> {
+pub fn someday_list(
+    db: State<'_, Arc<Db>>,
+    query: Option<TaskQuery>,
+) -> Result<Vec<TaskRow>, GtdError> {
     db.with_error(|c| next_actions::list_someday(c, &query.unwrap_or_default()))
 }
 
@@ -61,7 +78,11 @@ pub fn subtask_list(db: State<'_, Arc<Db>>, task_id: String) -> Result<Vec<Subta
 }
 
 #[tauri::command]
-pub fn subtask_add(db: State<'_, Arc<Db>>, task_id: String, title: String) -> Result<Subtask, GtdError> {
+pub fn subtask_add(
+    db: State<'_, Arc<Db>>,
+    task_id: String,
+    title: String,
+) -> Result<Subtask, GtdError> {
     db.with_error(|c| next_actions::subtask_add(c, &new_id(), &task_id, &title, now_ms()))
 }
 

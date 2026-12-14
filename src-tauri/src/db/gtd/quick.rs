@@ -15,13 +15,22 @@ pub struct FilesOutcome {
 
 /// Adds every path to the inbox. A bad file does not stop the others.
 pub fn capture_files(
-    conn: &Connection, files_dir: &Path, paths: &[String], now: i64, mut new_id: impl FnMut() -> String,
+    conn: &Connection,
+    files_dir: &Path,
+    paths: &[String],
+    now: i64,
+    mut new_id: impl FnMut() -> String,
 ) -> FilesOutcome {
-    let mut out = FilesOutcome { added: 0, first_error: None };
+    let mut out = FilesOutcome {
+        added: 0,
+        first_error: None,
+    };
     for p in paths {
         match inbox::create_file(conn, &new_id(), files_dir, &PathBuf::from(p), now) {
             Ok(_) => out.added += 1,
-            Err(e) => { out.first_error.get_or_insert(e); }
+            Err(e) => {
+                out.first_error.get_or_insert(e);
+            }
         }
     }
     out
@@ -40,7 +49,10 @@ mod tests {
 
     fn ids() -> impl FnMut() -> String {
         let mut n = 0;
-        move || { n += 1; format!("q{n}") }
+        move || {
+            n += 1;
+            format!("q{n}")
+        }
     }
 
     fn tmp(name: &str) -> PathBuf {
@@ -58,7 +70,13 @@ mod tests {
         let b = dir.join("b.png");
         fs::write(&a, b"a").unwrap();
         fs::write(&b, b"b").unwrap();
-        let r = capture_files(&c, &dir.join("store"), &[a.to_string_lossy().into(), b.to_string_lossy().into()], 5, ids());
+        let r = capture_files(
+            &c,
+            &dir.join("store"),
+            &[a.to_string_lossy().into(), b.to_string_lossy().into()],
+            5,
+            ids(),
+        );
         assert_eq!((r.added, r.first_error.is_none()), (2, true));
         assert_eq!(inbox::count_open(&c).unwrap(), 2);
     }
@@ -69,7 +87,11 @@ mod tests {
         let dir = tmp("mixed");
         let good = dir.join("good.txt");
         fs::write(&good, b"x").unwrap();
-        let paths: Vec<String> = vec![dir.to_string_lossy().into(), good.to_string_lossy().into(), "/no/such/file".into()];
+        let paths: Vec<String> = vec![
+            dir.to_string_lossy().into(),
+            good.to_string_lossy().into(),
+            "/no/such/file".into(),
+        ];
         let r = capture_files(&c, &dir.join("store"), &paths, 5, ids());
         assert_eq!(r.added, 1);
         assert!(matches!(r.first_error, Some(GtdError::Invalid(_)))); // the folder came first
@@ -86,7 +108,11 @@ mod tests {
     #[test]
     fn capture_flag_is_recognised() {
         assert!(wants_capture(&["dem", "--capture"]));
-        assert!(wants_capture(&["/usr/bin/dem".to_string(), "--other".into(), "--capture".into()]));
+        assert!(wants_capture(&[
+            "/usr/bin/dem".to_string(),
+            "--other".into(),
+            "--capture".into()
+        ]));
         assert!(!wants_capture(&["dem"]));
         assert!(!wants_capture(&["dem", "--captured"]));
         assert!(!wants_capture(&["--capture"])); // argv[0] is the program, never a flag

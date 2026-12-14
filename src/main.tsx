@@ -4,19 +4,21 @@ import { RouterProvider } from "react-router/dom";
 import { router } from "@/app/router";
 import { initTheme } from "@/app/theme";
 import { MiniTimer } from "@/features/mini/MiniTimer";
+import { FloatingNextActions } from "@/features/next-actions/FloatingNextActions";
 import { repos } from "@/platform";
 import "./App.css";
 
-// The floating timer is the same app, opened in its own small window.
-const isMini =
-  new URLSearchParams(window.location.search).get("window") === "mini";
+// Floating windows reuse the app and render only their own compact UI.
+const floatingWindow = new URLSearchParams(window.location.search).get("window");
+const isFloatingTimer = floatingWindow === "mini";
+const isFloatingNextActions = floatingWindow === "next-actions";
 
-if (isMini) {
+initTheme();
+
+if (isFloatingTimer || isFloatingNextActions) {
   document.documentElement.style.background = "transparent";
   document.body.style.background = "transparent";
 } else {
-  initTheme();
-
   // Dev-only: lets you try the database from the devtools console.
   if (import.meta.env.DEV) {
     (window as unknown as { dem: unknown }).dem = { repos };
@@ -25,6 +27,12 @@ if (isMini) {
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    {isMini ? <MiniTimer /> : <RouterProvider router={router} />}
+    {isFloatingTimer ? (
+      <MiniTimer />
+    ) : isFloatingNextActions ? (
+      <FloatingNextActions />
+    ) : (
+      <RouterProvider router={router} />
+    )}
   </React.StrictMode>,
 );

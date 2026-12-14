@@ -1,23 +1,22 @@
 use std::{path::PathBuf, sync::Arc};
-use tauri::{
-    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
-};
 #[cfg(not(target_os = "linux"))]
 use tauri::{
     menu::Menu,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
+use tauri::{
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 
-use crate::db::gtd::{GtdError, quick};
-use crate::db::{Db, inbox, new_id, now_ms};
+use crate::db::gtd::{quick, GtdError};
+use crate::db::{inbox, new_id, now_ms, Db};
 
 pub const LABEL: &str = "quick-capture";
 const WIDTH: f64 = 416.0;
 const HEIGHT: f64 = 250.0;
 
-/// In front of everything, on the workspace you are looking at, with the keyboard focus.
-/// Called on every open: hiding and showing a window can drop these settings.
+/// Restores always-on-top, workspace visibility and keyboard focus on every open.
 fn bring_to_front(w: &WebviewWindow) -> tauri::Result<()> {
     w.show()?;
     w.unminimize()?;
@@ -41,6 +40,8 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(WIDTH, HEIGHT)
         .resizable(true)
         .decorations(false)
+        .transparent(true)
+        .shadow(false)
         .always_on_top(true)
         .visible_on_all_workspaces(true)
         .skip_taskbar(true)

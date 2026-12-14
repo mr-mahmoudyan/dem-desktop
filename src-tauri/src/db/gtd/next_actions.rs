@@ -1,15 +1,23 @@
 //! Next actions (List / Matrix / Done), Maybe one day, subtasks, back to Inbox.
 
-use rusqlite::{params, params_from_iter, types::Value, Connection, Row};
+use rusqlite::{Connection, Row, params, params_from_iter, types::Value};
 use serde::{Deserialize, Serialize};
 
-use super::{check_len, dates, like, project_exists, GtdError, Result, MAX_NOTES_CHARS, MAX_TITLE_CHARS};
+use super::{
+    GtdError, MAX_NOTES_CHARS, MAX_TITLE_CHARS, Result, check_len, dates, like, project_exists,
+};
 
 // ------------------------------------------------------------ matrix
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Quadrant { DoFirst, Schedule, Delegate, LetGo, Unsorted }
+pub enum Quadrant {
+    DoFirst,
+    Schedule,
+    Delegate,
+    LetGo,
+    Unsorted,
+}
 
 /// (sorted, important, urgent) stored for a quadrant.
 pub fn flags(q: Quadrant) -> (bool, bool, bool) {
@@ -83,7 +91,11 @@ fn row(r: &Row<'_>) -> rusqlite::Result<TaskRow> {
         project_title: r.get(5)?,
         due_date: r.get(6)?,
         estimate_min: r.get(7)?,
-        quadrant: quadrant_of(r.get::<_, i64>(8)? != 0, r.get::<_, i64>(9)? != 0, r.get::<_, i64>(10)? != 0),
+        quadrant: quadrant_of(
+            r.get::<_, i64>(8)? != 0,
+            r.get::<_, i64>(9)? != 0,
+            r.get::<_, i64>(10)? != 0,
+        ),
         completed_at: r.get(11)?,
         created_at: r.get(12)?,
         subtask_total: r.get(13)?,
@@ -93,7 +105,12 @@ fn row(r: &Row<'_>) -> rusqlite::Result<TaskRow> {
     })
 }
 
-fn fetch(conn: &Connection, where_sql: &str, args: Vec<Value>, order: &str) -> Result<Vec<TaskRow>> {
+fn fetch(
+    conn: &Connection,
+    where_sql: &str,
+    args: Vec<Value>,
+    order: &str,
+) -> Result<Vec<TaskRow>> {
     let sql = format!("{SELECT} WHERE {where_sql} ORDER BY {order}");
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(params_from_iter(args), row)?;
@@ -101,8 +118,15 @@ fn fetch(conn: &Connection, where_sql: &str, args: Vec<Value>, order: &str) -> R
 }
 
 pub fn get_row(conn: &Connection, id: &str) -> Result<TaskRow> {
-    fetch(conn, "t.id = ?1 AND t.deleted_at IS NULL", vec![id.to_string().into()], "t.id")?
-        .into_iter().next().ok_or(GtdError::NotFound)
+    fetch(
+        conn,
+        "t.id = ?1 AND t.deleted_at IS NULL",
+        vec![id.to_string().into()],
+        "t.id",
+    )?
+    .into_iter()
+    .next()
+    .ok_or(GtdError::NotFound)
 }
 
 // ----------------------------------------------------------- queries
@@ -130,7 +154,9 @@ fn filters(base: &str, q: &TaskQuery) -> (String, Vec<Value>) {
     if let Some(s) = q.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         args.push(like(s).into());
         let n = args.len();
-        sql.push_str(&format!(" AND (t.title LIKE ?{n} ESCAPE '\\' OR t.notes LIKE ?{n} ESCAPE '\\')"));
+        sql.push_str(&format!(
+            " AND (t.title LIKE ?{n} ESCAPE '\\' OR t.notes LIKE ?{n} ESCAPE '\\')"
+        ));
     }
     (sql, args)
 }
@@ -138,7 +164,12 @@ fn filters(base: &str, q: &TaskQuery) -> (String, Vec<Value>) {
 /// Open next actions: soonest due first, then newest.
 pub fn list_next(conn: &Connection, q: &TaskQuery) -> Result<Vec<TaskRow>> {
     let (sql, args) = filters("t.status = 'next'", q);
-    fetch(conn, &sql, args, "t.due_date IS NULL, t.due_date, t.created_at DESC, t.id DESC")
+    fetch(
+        conn,
+        &sql,
+        args,
+        "t.due_date IS NULL, t.due_date, t.created_at DESC, t.id DESC",
+    )
 }
 
 pub fn count_next(conn: &Connection) -> Result<i64> {
@@ -165,7 +196,15 @@ pub fn list_someday(conn: &Connection, q: &TaskQuery) -> Result<Vec<TaskRow>> {
 
 // -------------------------------------------------------- transitions
 
-fn transition(conn: &Connection, id: &str, from: &str, to: &str, completed: Option<i64>, now: i64, msg: &'static str) -> Result<TaskRow> {
+fn transition(
+    conn: &Connection,
+    id: &str,
+    from: &str,
+    to: &str,
+    completed: Option<i64>,
+    now: i64,
+    msg: &'static str,
+) -> Result<TaskRow> {
     let n = conn.execute(
         "UPDATE task SET status = ?3, completed_at = ?4, updated_at = ?5
           WHERE id = ?1 AND status = ?2 AND deleted_at IS NULL",
@@ -179,13 +218,37 @@ fn transition(conn: &Connection, id: &str, from: &str, to: &str, completed: Opti
 }
 
 pub fn finish(conn: &Connection, id: &str, now: i64) -> Result<TaskRow> {
-    transition(conn, id, "next", "done", Some(now), now, "This task is not an open next action")
+    transition(
+        conn,
+        id,
+        "next",
+        "done",
+        Some(now),
+        now,
+        "This task is not an open next action",
+    )
 }
 pub fn reopen(conn: &Connection, id: &str, now: i64) -> Result<TaskRow> {
-    transition(conn, id, "done", "next", None, now, "This task is not finished")
+    transition(
+        conn,
+        id,
+        "done",
+        "next",
+        None,
+        now,
+        "This task is not finished",
+    )
 }
 pub fn move_to_next(conn: &Connection, id: &str, now: i64) -> Result<TaskRow> {
-    transition(conn, id, "someday", "next", None, now, "This task is not in Maybe one day")
+    transition(
+        conn,
+        id,
+        "someday",
+        "next",
+        None,
+        now,
+        "This task is not in Maybe one day",
+    )
 }
 
 pub fn set_quadrant(conn: &Connection, id: &str, q: Quadrant, now: i64) -> Result<TaskRow> {
@@ -195,7 +258,9 @@ pub fn set_quadrant(conn: &Connection, id: &str, q: Quadrant, now: i64) -> Resul
           WHERE id = ?1 AND deleted_at IS NULL",
         params![id, sorted, important, urgent, now],
     )?;
-    if n == 0 { return Err(GtdError::NotFound); }
+    if n == 0 {
+        return Err(GtdError::NotFound);
+    }
     get_row(conn, id)
 }
 
@@ -212,11 +277,20 @@ pub struct TaskEdit {
     pub estimate_min: Option<i64>,
 }
 
-fn validate_common(title: &str, notes: &str, due: Option<&str>, estimate: Option<i64>) -> Result<()> {
-    if title.trim().is_empty() { return Err(GtdError::Invalid("Give the task a name")); }
+fn validate_common(
+    title: &str,
+    notes: &str,
+    due: Option<&str>,
+    estimate: Option<i64>,
+) -> Result<()> {
+    if title.trim().is_empty() {
+        return Err(GtdError::Invalid("Give the task a name"));
+    }
     check_len(title, MAX_TITLE_CHARS, "The name is too long")?;
     check_len(notes, MAX_NOTES_CHARS, "The notes are too long")?;
-    if due.map_or(false, |d| !dates::is_valid(d)) { return Err(GtdError::Invalid("Use a valid date")); }
+    if due.map_or(false, |d| !dates::is_valid(d)) {
+        return Err(GtdError::Invalid("Use a valid date"));
+    }
     if estimate.map_or(false, |e| !(1..=1440).contains(&e)) {
         return Err(GtdError::Invalid("Estimate must be 1 to 1440 minutes"));
     }
@@ -227,20 +301,27 @@ pub fn update_details(conn: &Connection, id: &str, e: &TaskEdit, now: i64) -> Re
     let due = e.due_date.as_deref().filter(|d| !d.is_empty());
     validate_common(&e.title, &e.notes, due, e.estimate_min)?;
     let project = e.project_id.as_deref().filter(|p| !p.is_empty());
-    if let Some(p) = project { project_exists(conn, p)?; }
+    if let Some(p) = project {
+        project_exists(conn, p)?;
+    }
     let n = conn.execute(
         "UPDATE task SET title = ?2, notes = ?3, project_id = ?4, due_date = ?5, estimate_min = ?6, updated_at = ?7
           WHERE id = ?1 AND deleted_at IS NULL",
         params![id, e.title.trim(), e.notes, project, due, e.estimate_min, now],
     )?;
-    if n == 0 { return Err(GtdError::NotFound); }
+    if n == 0 {
+        return Err(GtdError::NotFound);
+    }
     get_row(conn, id)
 }
 
 // ------------------------------------------------------ create (clarify)
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Initial { Next, Someday }
+pub enum Initial {
+    Next,
+    Someday,
+}
 
 pub struct NewTaskRow {
     pub title: String,
@@ -257,7 +338,9 @@ pub fn create_task(conn: &Connection, id: &str, n: &NewTaskRow, now: i64) -> Res
     let due = n.due_date.as_deref().filter(|d| !d.is_empty());
     validate_common(&n.title, &n.notes, due, n.estimate_min)?;
     let project = n.project_id.as_deref().filter(|p| !p.is_empty());
-    if let Some(p) = project { project_exists(conn, p)?; }
+    if let Some(p) = project {
+        project_exists(conn, p)?;
+    }
     let (sorted, important, urgent) = flags(n.quadrant);
     conn.execute(
         "INSERT INTO task (id, title, notes, status, project_id, due_date, estimate_min, sorted, important, urgent, created_at, updated_at)
@@ -277,16 +360,31 @@ pub fn back_to_inbox(conn: &mut Connection, task_id: &str, inbox_id: &str, now: 
     let (title, notes, status): (String, String, String) = tx
         .query_row(
             "SELECT title, notes, status FROM task WHERE id = ?1 AND deleted_at IS NULL",
-            [task_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            [task_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
         .map_err(|e| match e {
             rusqlite::Error::QueryReturnedNoRows => GtdError::NotFound,
             other => other.into(),
         })?;
-    if status != "next" { return Err(GtdError::Invalid("Only an open next action can go back to the inbox")); }
+    if status != "next" {
+        return Err(GtdError::Invalid(
+            "Only an open next action can go back to the inbox",
+        ));
+    }
     tx.execute(
         "INSERT INTO inbox_item (id, kind, title, note, captured_at, created_at, updated_at)
          VALUES (?1, 'text', ?2, ?3, ?4, ?4, ?4)",
-        params![inbox_id, title, if notes.trim().is_empty() { None } else { Some(notes) }, now],
+        params![
+            inbox_id,
+            title,
+            if notes.trim().is_empty() {
+                None
+            } else {
+                Some(notes)
+            },
+            now
+        ],
     )?;
     tx.execute(
         "UPDATE task SET moved_to_inbox_at = ?2, deleted_at = ?2, updated_at = ?2 WHERE id = ?1",
@@ -309,7 +407,13 @@ pub struct Subtask {
 }
 
 fn sub_row(r: &Row<'_>) -> rusqlite::Result<Subtask> {
-    Ok(Subtask { id: r.get(0)?, task_id: r.get(1)?, title: r.get(2)?, done: r.get::<_, i64>(3)? != 0, position: r.get(4)? })
+    Ok(Subtask {
+        id: r.get(0)?,
+        task_id: r.get(1)?,
+        title: r.get(2)?,
+        done: r.get::<_, i64>(3)? != 0,
+        position: r.get(4)?,
+    })
 }
 
 pub fn subtasks(conn: &Connection, task_id: &str) -> Result<Vec<Subtask>> {
@@ -321,39 +425,73 @@ pub fn subtasks(conn: &Connection, task_id: &str) -> Result<Vec<Subtask>> {
 
 fn subtask_title(t: &str) -> Result<&str> {
     let t = t.trim();
-    if t.is_empty() { return Err(GtdError::Invalid("Write the subtask first")); }
+    if t.is_empty() {
+        return Err(GtdError::Invalid("Write the subtask first"));
+    }
     check_len(t, MAX_TITLE_CHARS, "The subtask is too long")?;
     Ok(t)
 }
 
-pub fn subtask_add(conn: &Connection, id: &str, task_id: &str, title: &str, now: i64) -> Result<Subtask> {
+pub fn subtask_add(
+    conn: &Connection,
+    id: &str,
+    task_id: &str,
+    title: &str,
+    now: i64,
+) -> Result<Subtask> {
     let title = subtask_title(title)?;
     let exists: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM task WHERE id = ?1 AND deleted_at IS NULL", [task_id], |r| r.get(0))?;
-    if exists == 0 { return Err(GtdError::NotFound); }
+        "SELECT COUNT(*) FROM task WHERE id = ?1 AND deleted_at IS NULL",
+        [task_id],
+        |r| r.get(0),
+    )?;
+    if exists == 0 {
+        return Err(GtdError::NotFound);
+    }
     conn.execute(
         "INSERT INTO subtask (id, task_id, title, position, created_at, updated_at)
          VALUES (?1, ?2, ?3, (SELECT COALESCE(MAX(position), 0) + 1 FROM subtask WHERE task_id = ?2), ?4, ?4)",
         params![id, task_id, title, now],
     )?;
     Ok(conn.query_row(
-        "SELECT id, task_id, title, done, position FROM subtask WHERE id = ?1", [id], sub_row)?)
+        "SELECT id, task_id, title, done, position FROM subtask WHERE id = ?1",
+        [id],
+        sub_row,
+    )?)
 }
 
 pub fn subtask_set_done(conn: &Connection, id: &str, done: bool, now: i64) -> Result<()> {
-    let n = conn.execute("UPDATE subtask SET done = ?2, updated_at = ?3 WHERE id = ?1", params![id, done, now])?;
-    if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
+    let n = conn.execute(
+        "UPDATE subtask SET done = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, done, now],
+    )?;
+    if n == 0 {
+        Err(GtdError::NotFound)
+    } else {
+        Ok(())
+    }
 }
 
 pub fn subtask_rename(conn: &Connection, id: &str, title: &str, now: i64) -> Result<()> {
     let title = subtask_title(title)?;
-    let n = conn.execute("UPDATE subtask SET title = ?2, updated_at = ?3 WHERE id = ?1", params![id, title, now])?;
-    if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
+    let n = conn.execute(
+        "UPDATE subtask SET title = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, title, now],
+    )?;
+    if n == 0 {
+        Err(GtdError::NotFound)
+    } else {
+        Ok(())
+    }
 }
 
 pub fn subtask_delete(conn: &Connection, id: &str) -> Result<()> {
     let n = conn.execute("DELETE FROM subtask WHERE id = ?1", [id])?;
-    if n == 0 { Err(GtdError::NotFound) } else { Ok(()) }
+    if n == 0 {
+        Err(GtdError::NotFound)
+    } else {
+        Ok(())
+    }
 }
 
 // -------------------------------------------------------------- tests
@@ -363,12 +501,22 @@ mod tests {
     use super::super::testutil::{db, focus, project, task};
     use super::*;
 
-    fn q() -> TaskQuery { TaskQuery::default() }
-    fn ids(v: Vec<TaskRow>) -> Vec<String> { v.into_iter().map(|t| t.id).collect() }
+    fn q() -> TaskQuery {
+        TaskQuery::default()
+    }
+    fn ids(v: Vec<TaskRow>) -> Vec<String> {
+        v.into_iter().map(|t| t.id).collect()
+    }
 
     #[test]
     fn quadrant_flags_round_trip() {
-        for quad in [Quadrant::DoFirst, Quadrant::Schedule, Quadrant::Delegate, Quadrant::LetGo, Quadrant::Unsorted] {
+        for quad in [
+            Quadrant::DoFirst,
+            Quadrant::Schedule,
+            Quadrant::Delegate,
+            Quadrant::LetGo,
+            Quadrant::Unsorted,
+        ] {
             let (s, i, u) = flags(quad);
             assert_eq!(quadrant_of(s, i, u), quad);
         }
@@ -383,10 +531,19 @@ mod tests {
             include_str!("../../../migrations/0001_init.sql"),
             include_str!("../../../migrations/0002_sessions.sql"),
             include_str!("../../../migrations/0003_inbox_item.sql"),
-        ] { c.execute_batch(sql).unwrap(); }
+        ] {
+            c.execute_batch(sql).unwrap();
+        }
         c.execute_batch("INSERT INTO task (id,title,important,created_at,updated_at) VALUES ('a','a',1,1,1), ('b','b',0,1,1)").unwrap();
-        c.execute_batch(include_str!("../../../migrations/0004_organize.sql")).unwrap();
-        let s: Vec<i64> = ["a", "b"].iter().map(|i| c.query_row("SELECT sorted FROM task WHERE id=?1", [i], |r| r.get(0)).unwrap()).collect();
+        c.execute_batch(include_str!("../../../migrations/0004_organize.sql"))
+            .unwrap();
+        let s: Vec<i64> = ["a", "b"]
+            .iter()
+            .map(|i| {
+                c.query_row("SELECT sorted FROM task WHERE id=?1", [i], |r| r.get(0))
+                    .unwrap()
+            })
+            .collect();
         assert_eq!(s, [1, 0]);
     }
 
@@ -406,14 +563,71 @@ mod tests {
 
         assert_eq!(ids(list_next(&c, &q()).unwrap()), ["a", "b"]); // due date first
         assert_eq!(count_next(&c).unwrap(), 2);
-        assert_eq!(ids(list_next(&c, &TaskQuery { quadrant: Some(Quadrant::DoFirst), ..q() }).unwrap()), ["b"]);
-        assert_eq!(ids(list_next(&c, &TaskQuery { quadrant: Some(Quadrant::Unsorted), ..q() }).unwrap()), ["a"]);
-        assert!(list_next(&c, &TaskQuery { quadrant: Some(Quadrant::Delegate), ..q() }).unwrap().is_empty());
-        assert_eq!(ids(list_next(&c, &TaskQuery { project_id: Some("p1".into()), ..q() }).unwrap()), ["a"]);
-        assert_eq!(ids(list_next(&c, &TaskQuery { search: Some("BUG".into()), ..q() }).unwrap()), ["b"]);
+        assert_eq!(
+            ids(list_next(
+                &c,
+                &TaskQuery {
+                    quadrant: Some(Quadrant::DoFirst),
+                    ..q()
+                }
+            )
+            .unwrap()),
+            ["b"]
+        );
+        assert_eq!(
+            ids(list_next(
+                &c,
+                &TaskQuery {
+                    quadrant: Some(Quadrant::Unsorted),
+                    ..q()
+                }
+            )
+            .unwrap()),
+            ["a"]
+        );
+        assert!(
+            list_next(
+                &c,
+                &TaskQuery {
+                    quadrant: Some(Quadrant::Delegate),
+                    ..q()
+                }
+            )
+            .unwrap()
+            .is_empty()
+        );
+        assert_eq!(
+            ids(list_next(
+                &c,
+                &TaskQuery {
+                    project_id: Some("p1".into()),
+                    ..q()
+                }
+            )
+            .unwrap()),
+            ["a"]
+        );
+        assert_eq!(
+            ids(list_next(
+                &c,
+                &TaskQuery {
+                    search: Some("BUG".into()),
+                    ..q()
+                }
+            )
+            .unwrap()),
+            ["b"]
+        );
         assert_eq!(ids(list_someday(&c, &q()).unwrap()), ["c"]);
         let a = &list_next(&c, &q()).unwrap()[0];
-        assert_eq!((a.project_title.as_deref(), a.due_date.as_deref(), a.quadrant), (Some("Website"), Some("2026-12-20"), Quadrant::Unsorted));
+        assert_eq!(
+            (
+                a.project_title.as_deref(),
+                a.due_date.as_deref(),
+                a.quadrant
+            ),
+            (Some("Website"), Some("2026-12-20"), Quadrant::Unsorted)
+        );
     }
 
     #[test]
@@ -422,7 +636,17 @@ mod tests {
         task(&c, "a", "100% done", "next", 1);
         task(&c, "b", "snake_case", "next", 2);
         task(&c, "c", "plain", "next", 3);
-        let n = |s: &str| list_next(&c, &TaskQuery { search: Some(s.into()), ..q() }).unwrap().len();
+        let n = |s: &str| {
+            list_next(
+                &c,
+                &TaskQuery {
+                    search: Some(s.into()),
+                    ..q()
+                },
+            )
+            .unwrap()
+            .len()
+        };
         assert_eq!((n("%"), n("e_c"), n("a_e"), n("  ")), (1, 1, 0, 3));
     }
 
@@ -436,7 +660,10 @@ mod tests {
         focus(&c, "f1", "a", 1_500_000, true);
         c.execute("INSERT INTO focus_session (id,task_id,kind,planned_seconds,started_at,ended_at,outcome,focused_ms) VALUES ('b1','a','short_break',300,1,2,'completed',300000)", []).unwrap();
         let r = get_row(&c, "a").unwrap();
-        assert_eq!((r.subtask_total, r.subtask_done, r.focused_ms, r.sessions), (2, 1, 1_500_000, 1)); // breaks do not count
+        assert_eq!(
+            (r.subtask_total, r.subtask_done, r.focused_ms, r.sessions),
+            (2, 1, 1_500_000, 1)
+        ); // breaks do not count
     }
 
     #[test]
@@ -447,7 +674,17 @@ mod tests {
             finish(&c, id, t).unwrap();
         }
         assert_eq!(ids(list_done(&c, &q()).unwrap()), ["b", "c", "a"]);
-        assert_eq!(ids(list_done(&c, &TaskQuery { since: Some(200), ..q() }).unwrap()), ["b", "c"]);
+        assert_eq!(
+            ids(list_done(
+                &c,
+                &TaskQuery {
+                    since: Some(200),
+                    ..q()
+                }
+            )
+            .unwrap()),
+            ["b", "c"]
+        );
         assert!(list_next(&c, &q()).unwrap().is_empty());
     }
 
@@ -472,10 +709,26 @@ mod tests {
     fn set_quadrant_updates_flags() {
         let c = db();
         task(&c, "a", "A", "next", 1);
-        assert_eq!(set_quadrant(&c, "a", Quadrant::Delegate, 5).unwrap().quadrant, Quadrant::Delegate);
-        assert_eq!(set_quadrant(&c, "a", Quadrant::LetGo, 6).unwrap().quadrant, Quadrant::LetGo);
-        assert_eq!(set_quadrant(&c, "a", Quadrant::Unsorted, 7).unwrap().quadrant, Quadrant::Unsorted);
-        assert!(matches!(set_quadrant(&c, "zz", Quadrant::DoFirst, 8), Err(GtdError::NotFound)));
+        assert_eq!(
+            set_quadrant(&c, "a", Quadrant::Delegate, 5)
+                .unwrap()
+                .quadrant,
+            Quadrant::Delegate
+        );
+        assert_eq!(
+            set_quadrant(&c, "a", Quadrant::LetGo, 6).unwrap().quadrant,
+            Quadrant::LetGo
+        );
+        assert_eq!(
+            set_quadrant(&c, "a", Quadrant::Unsorted, 7)
+                .unwrap()
+                .quadrant,
+            Quadrant::Unsorted
+        );
+        assert!(matches!(
+            set_quadrant(&c, "zz", Quadrant::DoFirst, 8),
+            Err(GtdError::NotFound)
+        ));
     }
 
     #[test]
@@ -483,31 +736,78 @@ mod tests {
         let c = db();
         project(&c, "p1", "Website");
         task(&c, "a", "A", "next", 1);
-        let ok = TaskEdit { title: " New name ".into(), notes: "n".into(), project_id: Some("p1".into()), due_date: Some("2026-12-24".into()), estimate_min: Some(25) };
+        let ok = TaskEdit {
+            title: " New name ".into(),
+            notes: "n".into(),
+            project_id: Some("p1".into()),
+            due_date: Some("2026-12-24".into()),
+            estimate_min: Some(25),
+        };
         let r = update_details(&c, "a", &ok, 9).unwrap();
-        assert_eq!((r.title.as_str(), r.project_title.as_deref(), r.due_date.as_deref(), r.estimate_min), ("New name", Some("Website"), Some("2026-12-24"), Some(25)));
+        assert_eq!(
+            (
+                r.title.as_str(),
+                r.project_title.as_deref(),
+                r.due_date.as_deref(),
+                r.estimate_min
+            ),
+            ("New name", Some("Website"), Some("2026-12-24"), Some(25))
+        );
 
-        let cleared = TaskEdit { project_id: Some(String::new()), due_date: Some(String::new()), estimate_min: None, ..ok.clone() };
+        let cleared = TaskEdit {
+            project_id: Some(String::new()),
+            due_date: Some(String::new()),
+            estimate_min: None,
+            ..ok.clone()
+        };
         let r = update_details(&c, "a", &cleared, 10).unwrap();
-        assert_eq!((r.project_id, r.due_date, r.estimate_min), (None, None, None));
+        assert_eq!(
+            (r.project_id, r.due_date, r.estimate_min),
+            (None, None, None)
+        );
 
         for bad in [
-            TaskEdit { title: "  ".into(), ..ok.clone() },
-            TaskEdit { due_date: Some("2026-02-30".into()), ..ok.clone() },
-            TaskEdit { estimate_min: Some(0), ..ok.clone() },
-            TaskEdit { project_id: Some("ghost".into()), ..ok.clone() },
+            TaskEdit {
+                title: "  ".into(),
+                ..ok.clone()
+            },
+            TaskEdit {
+                due_date: Some("2026-02-30".into()),
+                ..ok.clone()
+            },
+            TaskEdit {
+                estimate_min: Some(0),
+                ..ok.clone()
+            },
+            TaskEdit {
+                project_id: Some("ghost".into()),
+                ..ok.clone()
+            },
         ] {
-            assert!(matches!(update_details(&c, "a", &bad, 11), Err(GtdError::Invalid(_))));
+            assert!(matches!(
+                update_details(&c, "a", &bad, 11),
+                Err(GtdError::Invalid(_))
+            ));
         }
-        assert!(matches!(update_details(&c, "zz", &ok, 1), Err(GtdError::NotFound)));
+        assert!(matches!(
+            update_details(&c, "zz", &ok, 1),
+            Err(GtdError::NotFound)
+        ));
         assert_eq!(get_row(&c, "a").unwrap().title, "New name"); // failed edits changed nothing
     }
 
     #[test]
     fn create_task_inside_a_transaction_rolls_back() {
         let mut c = db();
-        let n = NewTaskRow { title: "Call Sam".into(), notes: String::new(), project_id: None, due_date: Some("2026-12-24".into()),
-                             estimate_min: Some(15), quadrant: Quadrant::Schedule, initial: Initial::Next };
+        let n = NewTaskRow {
+            title: "Call Sam".into(),
+            notes: String::new(),
+            project_id: None,
+            due_date: Some("2026-12-24".into()),
+            estimate_min: Some(15),
+            quadrant: Quadrant::Schedule,
+            initial: Initial::Next,
+        };
         {
             let tx = c.transaction().unwrap();
             create_task(&tx, "t1", &n, 5).unwrap();
@@ -516,10 +816,23 @@ mod tests {
         assert!(get_row(&c, "t1").is_err());
         let tx = c.transaction().unwrap();
         create_task(&tx, "t1", &n, 5).unwrap();
-        create_task(&tx, "t2", &NewTaskRow { initial: Initial::Someday, quadrant: Quadrant::Unsorted, ..n }, 6).unwrap();
+        create_task(
+            &tx,
+            "t2",
+            &NewTaskRow {
+                initial: Initial::Someday,
+                quadrant: Quadrant::Unsorted,
+                ..n
+            },
+            6,
+        )
+        .unwrap();
         tx.commit().unwrap();
         let t = get_row(&c, "t1").unwrap();
-        assert_eq!((t.status.as_str(), t.quadrant, t.estimate_min), ("next", Quadrant::Schedule, Some(15)));
+        assert_eq!(
+            (t.status.as_str(), t.quadrant, t.estimate_min),
+            ("next", Quadrant::Schedule, Some(15))
+        );
         assert_eq!(get_row(&c, "t2").unwrap().status, "someday");
     }
 
@@ -535,25 +848,54 @@ mod tests {
         subtask_rename(&c, "s2", "Second!", 4).unwrap();
         subtask_set_done(&c, "s3", true, 5).unwrap();
         let list = subtasks(&c, "a").unwrap();
-        assert_eq!(list.iter().map(|s| (s.title.as_str(), s.done)).collect::<Vec<_>>(), [("Second!", false), ("Third", true)]);
-        assert!(matches!(subtask_add(&c, "x", "a", "  ", 1), Err(GtdError::Invalid(_))));
-        assert!(matches!(subtask_add(&c, "x", "ghost", "Hi", 1), Err(GtdError::NotFound)));
-        assert!(matches!(subtask_delete(&c, "nope"), Err(GtdError::NotFound)));
+        assert_eq!(
+            list.iter()
+                .map(|s| (s.title.as_str(), s.done))
+                .collect::<Vec<_>>(),
+            [("Second!", false), ("Third", true)]
+        );
+        assert!(matches!(
+            subtask_add(&c, "x", "a", "  ", 1),
+            Err(GtdError::Invalid(_))
+        ));
+        assert!(matches!(
+            subtask_add(&c, "x", "ghost", "Hi", 1),
+            Err(GtdError::NotFound)
+        ));
+        assert!(matches!(
+            subtask_delete(&c, "nope"),
+            Err(GtdError::NotFound)
+        ));
     }
 
     #[test]
     fn back_to_inbox_hides_task_and_creates_item() {
         let mut c = db();
         task(&c, "a", "Unclear thing", "next", 1);
-        c.execute("UPDATE task SET notes = 'details' WHERE id = 'a'", []).unwrap();
+        c.execute("UPDATE task SET notes = 'details' WHERE id = 'a'", [])
+            .unwrap();
         back_to_inbox(&mut c, "a", "i1", 99).unwrap();
         assert!(get_row(&c, "a").is_err());
         assert!(list_next(&c, &q()).unwrap().is_empty());
         let item = crate::db::inbox::get(&c, "i1").unwrap();
-        assert_eq!((item.title.as_str(), item.note.as_deref(), item.status.as_str(), item.captured_at), ("Unclear thing", Some("details"), "inbox", 99));
-        assert!(matches!(back_to_inbox(&mut c, "a", "i2", 100), Err(GtdError::NotFound)));
+        assert_eq!(
+            (
+                item.title.as_str(),
+                item.note.as_deref(),
+                item.status.as_str(),
+                item.captured_at
+            ),
+            ("Unclear thing", Some("details"), "inbox", 99)
+        );
+        assert!(matches!(
+            back_to_inbox(&mut c, "a", "i2", 100),
+            Err(GtdError::NotFound)
+        ));
         task(&c, "d", "Done", "done", 1);
-        assert!(matches!(back_to_inbox(&mut c, "d", "i3", 100), Err(GtdError::Invalid(_))));
+        assert!(matches!(
+            back_to_inbox(&mut c, "d", "i3", 100),
+            Err(GtdError::Invalid(_))
+        ));
         assert!(crate::db::inbox::get(&c, "i3").is_err()); // nothing leaked
     }
 }

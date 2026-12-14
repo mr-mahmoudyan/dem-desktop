@@ -1,4 +1,4 @@
-use rodio::{source::SineWave, OutputStream, Sink, Source};
+use rodio::{OutputStream, Sink, Source, source::SineWave};
 use std::time::Duration;
 
 /// Two-note chime. Blocking: call from a thread.

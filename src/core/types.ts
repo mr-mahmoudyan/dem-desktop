@@ -86,6 +86,8 @@ export interface TimerSnapshot {
   endsAt: number; // absolute end time (Unix ms), used while running
   remainingMs: number; // time left while paused or idle
   title: string | null; // task being worked on
+  session: number; // "Session N of 4": the focus session that is running or next
+  plannedMs: number; // planned length of the running or next session (grows when a break is extended)
 }
 
 export type TimerCommand = "toggle" | "skip";

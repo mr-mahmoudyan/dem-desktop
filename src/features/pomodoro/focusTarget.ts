@@ -16,6 +16,7 @@ export const EMPTY_TARGET: FocusTarget = {
 // Remembered between launches. Like the theme, this moves to the database
 // together with the other settings.
 const KEY = "dem-focus-target";
+const EVENT = "dem-focus-target";
 
 export function loadTarget(): FocusTarget {
   try {
@@ -41,4 +42,22 @@ export function saveTarget(target: FocusTarget): void {
   } catch {
     /* storage unavailable */
   }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent<FocusTarget>(EVENT, { detail: target }));
+  }
+}
+
+export function onTargetSaved(handler: (target: FocusTarget) => void): () => void {
+  const listener = (event: Event) => handler((event as CustomEvent<FocusTarget>).detail);
+  window.addEventListener(EVENT, listener);
+  return () => window.removeEventListener(EVENT, listener);
+}
+
+export function sameTarget(a: FocusTarget, b: FocusTarget): boolean {
+  return (
+    a.projectId === b.projectId &&
+    a.projectTitle === b.projectTitle &&
+    a.taskId === b.taskId &&
+    a.taskTitle === b.taskTitle
+  );
 }

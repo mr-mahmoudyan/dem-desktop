@@ -8,7 +8,10 @@ use crate::db::inbox::{self, InboxItem, ListQuery};
 use crate::db::{Db, new_id, now_ms};
 
 #[tauri::command]
-pub fn inbox_list(db: State<'_, Arc<Db>>, query: Option<ListQuery>) -> Result<Vec<InboxItem>, GtdError> {
+pub fn inbox_list(
+    db: State<'_, Arc<Db>>,
+    query: Option<ListQuery>,
+) -> Result<Vec<InboxItem>, GtdError> {
     db.with_error(|c| inbox::list(c, &query.unwrap_or_default()))
 }
 

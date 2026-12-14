@@ -13,10 +13,10 @@ use std::{sync::Mutex, thread, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder,
     image::Image,
     menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     tray::{TrayIcon, TrayIconBuilder},
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 use crate::db::{now_ms, sessions::SessionKind};
@@ -45,6 +45,17 @@ pub struct TimerSnapshot {
     pub remaining_ms: i64,
     /// Name of the task being worked on, if any.
     pub title: Option<String>,
+    /// "Session N of 4": the focus session that is running or next (1 to 4).
+    #[serde(default = "first_session")]
+    pub session: i64,
+    /// Planned length of the running or next session, so a popover can draw its ring.
+    /// It grows when a break is extended.
+    #[serde(default)]
+    pub planned_ms: i64,
+}
+
+fn first_session() -> i64 {
+    1
 }
 
 impl Default for TimerSnapshot {
@@ -55,6 +66,8 @@ impl Default for TimerSnapshot {
             ends_at: 0,
             remaining_ms: 0,
             title: None,
+            session: 1,
+            planned_ms: 0,
         }
     }
 }
@@ -141,17 +154,25 @@ fn toggle_mini(app: &AppHandle) {
 /// The floating timer: a small borderless window that stays on top. It loads
 /// the same app with `?window=mini`, which renders only the timer pill.
 fn create_mini(app: &tauri::App) -> tauri::Result<()> {
-    WebviewWindowBuilder::new(app, MINI, WebviewUrl::App("index.html?window=mini".into()))
-        .title("DEM timer")
-        .inner_size(168.0, 56.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .always_on_top(true)
-        .resizable(false)
-        .skip_taskbar(true)
-        .visible(false)
-        .build()?;
+    let window =
+        WebviewWindowBuilder::new(app, MINI, WebviewUrl::App("index.html?window=mini".into()))
+            .title("DEM timer")
+            .inner_size(176.0, 56.0)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .resizable(false)
+            .skip_taskbar(true)
+            .visible(false)
+            .build()?;
+    let handle = window.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = handle.hide();
+        }
+    });
     Ok(())
 }
 
@@ -163,7 +184,9 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
         "skip" => {
             let _ = app.emit("timer-command", "skip");
         }
+        "popover" => crate::popover::toggle(app),
         "float" => toggle_mini(app),
+        "next_actions" => crate::next_actions_window::toggle(app),
         "open" => show_main(app),
         "quick_capture" => {
             let _ = crate::quick_capture::show(app);
@@ -180,7 +203,10 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     let status = MenuItem::with_id(handle, "status", "DEM · Ready", false, None::<&str>)?;
     let toggle = MenuItem::with_id(handle, "toggle", "Start", true, None::<&str>)?;
     let skip = MenuItem::with_id(handle, "skip", "Skip", false, None::<&str>)?;
+    let popover = MenuItem::with_id(handle, "popover", "Mini timer", true, None::<&str>)?;
     let float = MenuItem::with_id(handle, "float", "Floating timer", true, None::<&str>)?;
+    let next_actions =
+        MenuItem::with_id(handle, "next_actions", "Next actions", true, None::<&str>)?;
     let capture = MenuItem::with_id(handle, "quick_capture", "Quick capture", true, None::<&str>)?;
     let open = MenuItem::with_id(handle, "open", "Open DEM", true, None::<&str>)?;
     let quit = MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?;
@@ -189,7 +215,17 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     let menu = Menu::with_items(
         handle,
         &[
-            &status, &line_a, &toggle, &skip, &line_b, &float, &capture, &open, &quit,
+            &status,
+            &line_a,
+            &toggle,
+            &skip,
+            &line_b,
+            &popover,
+            &float,
+            &next_actions,
+            &capture,
+            &open,
+            &quit,
         ],
     )?;
 

@@ -1,5 +1,5 @@
-use tauri::State;
 use std::sync::Arc;
+use tauri::State;
 
 use crate::db::{
     Db, now_ms,
@@ -34,4 +34,13 @@ pub async fn session_finish(
     outcome: SessionOutcome,
 ) -> Result<Session, AppError> {
     db.with(|c| sessions::finish(c, &id, outcome, now_ms()))
+}
+
+#[tauri::command]
+pub async fn session_extend(
+    db: State<'_, Arc<Db>>,
+    id: String,
+    extra_seconds: i64,
+) -> Result<Session, AppError> {
+    db.with(|c| sessions::extend(c, &id, extra_seconds, now_ms()))
 }

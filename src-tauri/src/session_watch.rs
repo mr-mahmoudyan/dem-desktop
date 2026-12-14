@@ -1,9 +1,13 @@
-use std::{sync::Arc, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{
+    sync::Arc,
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::chime::play_chime;
-use crate::session_guard::{on_quit, on_startup_recover, Announcer, Freeze, RunningSession};
+use crate::session_guard::{Announcer, Freeze, RunningSession, on_quit, on_startup_recover};
 
 /// ADAPT: implement on top of your existing session repo.
 pub trait SessionStore: Send + Sync + 'static {
@@ -16,7 +20,10 @@ pub trait SessionStore: Send + Sync + 'static {
 }
 
 fn now_ms() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64
 }
 
 pub fn start(app: AppHandle, store: Arc<dyn SessionStore>) {
@@ -40,10 +47,17 @@ pub fn start(app: AppHandle, store: Arc<dyn SessionStore>) {
 
             if ann.should_fire(&s, now) {
                 thread::spawn(|| {
-                    if let Err(e) = play_chime() { eprintln!("chime failed: {e}"); }
+                    if let Err(e) = play_chime() {
+                        eprintln!("chime failed: {e}");
+                    }
                 });
                 // ADAPT text per phase (focus / break) if you have it here.
-                let _ = app.notification().builder().title("DEM").body("Time is up").show();
+                let _ = app
+                    .notification()
+                    .builder()
+                    .title("DEM")
+                    .body("Time is up")
+                    .show();
                 let _ = app.emit("session-due", &s.id);
             } else if tick % 4 == 0 {
                 store.touch_heartbeat(now); // every ~2 s while running

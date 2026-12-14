@@ -1,10 +1,10 @@
+pub mod gtd;
 pub mod inbox;
 pub mod migrations;
 pub mod projects;
 pub mod sessions;
 pub mod stats;
 pub mod tasks;
-pub mod gtd;
 
 use std::{
     path::Path,
@@ -51,14 +51,14 @@ impl Db {
         f(&mut guard)
     }
 
-    pub fn with_error<T, E>(
-        &self,
-        f: impl FnOnce(&mut Connection) -> Result<T, E>,
-    ) -> Result<T, E>
+    pub fn with_error<T, E>(&self, f: impl FnOnce(&mut Connection) -> Result<T, E>) -> Result<T, E>
     where
         E: From<rusqlite::Error>,
     {
-        let mut guard = self.0.lock().map_err(|_| E::from(rusqlite::Error::InvalidQuery))?;
+        let mut guard = self
+            .0
+            .lock()
+            .map_err(|_| E::from(rusqlite::Error::InvalidQuery))?;
         f(&mut guard)
     }
 }

@@ -7,5 +7,6 @@ export const sessionRepository: SessionRepository = {
   start: (input) => invoke<Session>("session_start", { input }),
   pause: (id) => invoke<Session>("session_pause", { id }),
   resume: (id) => invoke<Session>("session_resume", { id }),
+  extend: (id, extraSeconds) => invoke<Session>("session_extend", { id, extraSeconds }),
   finish: (id, outcome) => invoke<Session>("session_finish", { id, outcome }),
 };

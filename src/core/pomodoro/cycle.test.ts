@@ -5,6 +5,7 @@ import {
   nextKind,
   progress,
   remainingMs,
+  remainingShare,
   sessionNumber,
   suggestedKind,
 } from "./cycle";
@@ -98,5 +99,18 @@ describe("formatClock", () => {
     expect(formatClock(0)).toBe("00:00");
     expect(formatClock(-50)).toBe("00:00");
     expect(formatClock(59_001)).toBe("01:00");
+  });
+});
+
+describe("remainingShare", () => {
+  it("is the part of the session still to go, between 0 and 1", () => {
+    expect(remainingShare(25 * 60_000, 25 * 60_000)).toBe(1);
+    expect(remainingShare(10 * 60_000, 25 * 60_000)).toBeCloseTo(0.4, 5);
+    expect(remainingShare(0, 25 * 60_000)).toBe(0);
+  });
+  it("stays within bounds and copes with no plan", () => {
+    expect(remainingShare(30 * 60_000, 25 * 60_000)).toBe(1);
+    expect(remainingShare(-5, 25 * 60_000)).toBe(0);
+    expect(remainingShare(1000, 0)).toBe(0);
   });
 });

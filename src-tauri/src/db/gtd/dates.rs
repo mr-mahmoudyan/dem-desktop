@@ -4,19 +4,38 @@ fn days_in_month(y: i32, m: u32) -> u32 {
     match m {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        _ => if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 { 29 } else { 28 },
+        _ => {
+            if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
     }
 }
 
 pub fn parse(s: &str) -> Option<(i32, u32, u32)> {
     let b = s.as_bytes();
-    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' { return None; }
-    if !s.char_indices().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()) { return None; }
-    let (y, m, d): (i32, u32, u32) = (s[0..4].parse().ok()?, s[5..7].parse().ok()?, s[8..10].parse().ok()?);
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    if !s
+        .char_indices()
+        .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+    {
+        return None;
+    }
+    let (y, m, d): (i32, u32, u32) = (
+        s[0..4].parse().ok()?,
+        s[5..7].parse().ok()?,
+        s[8..10].parse().ok()?,
+    );
     ((1..=12).contains(&m) && d >= 1 && d <= days_in_month(y, m) && y >= 1970).then_some((y, m, d))
 }
 
-pub fn is_valid(s: &str) -> bool { parse(s).is_some() }
+pub fn is_valid(s: &str) -> bool {
+    parse(s).is_some()
+}
 
 // Howard Hinnant's civil-date algorithms.
 fn days_from_civil(y: i32, m: u32, d: u32) -> i64 {
@@ -54,8 +73,20 @@ mod tests {
 
     #[test]
     fn validates() {
-        for ok in ["2026-12-06", "2028-02-29", "1970-01-01"] { assert!(is_valid(ok), "{ok}"); }
-        for no in ["2026-02-29", "2026-13-01", "2026-00-10", "26-12-06", "2026/12/06", "", "1969-12-31", "2026-1-06", "+026-12-06"] {
+        for ok in ["2026-12-06", "2028-02-29", "1970-01-01"] {
+            assert!(is_valid(ok), "{ok}");
+        }
+        for no in [
+            "2026-02-29",
+            "2026-13-01",
+            "2026-00-10",
+            "26-12-06",
+            "2026/12/06",
+            "",
+            "1969-12-31",
+            "2026-1-06",
+            "+026-12-06",
+        ] {
             assert!(!is_valid(no), "{no}");
         }
     }

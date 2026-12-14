@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -25,6 +25,12 @@ describe('Quick capture window', () => {
     render(<QuickCapturePage />)
     expect(screen.getByRole('heading', { name: 'DEM Quick capture' })).toBeTruthy()
     expect(screen.getByRole('banner').hasAttribute('data-tauri-drag-region')).toBe(true)
+    const dragRegion = document.querySelector('[data-tauri-drag-region]') as HTMLElement
+    expect(dragRegion.style.cursor).toBe('')
+    fireEvent.mouseDown(dragRegion, { button: 0 })
+    expect(dragRegion.style.cursor).toBe('grabbing')
+    fireEvent.mouseUp(window, { button: 0 })
+    expect(dragRegion.style.cursor).toBe('')
     expect(screen.getByRole('button', { name: 'Close quick capture' })).toBeTruthy()
     expect((screen.getByLabelText('Capture anything') as HTMLTextAreaElement).rows).toBe(2)
     expect(screen.getByRole('button', { name: 'Add file' })).toBeTruthy()

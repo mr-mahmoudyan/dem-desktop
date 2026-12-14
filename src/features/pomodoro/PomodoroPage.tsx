@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useNavigate } from "react-router";
+import { ROUTES } from "@/app/routes";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,7 +61,15 @@ function TimerRing({
 
 export function PomodoroPage() {
   const p = usePomodoro();
+  const navigate = useNavigate();
   const idle = p.active === null;
+
+  // Deep focus starts the session first when nothing is running. If the start fails the
+  // full-window screen sends you straight back here, where the error is shown.
+  const enterDeepFocus = async () => {
+    if (idle) await p.start();
+    navigate(ROUTES.deepFocus);
+  };
 
   const fraction = idle ? 0 : progress(p.remainingMs, p.plannedMs);
   const percent = Math.round(fraction * 100);
@@ -163,6 +173,17 @@ export function PomodoroPage() {
             <Icon name="skip" size={20} />
           </Button>
         </div>
+
+        {p.kind === "focus" && (
+          <Button
+            variant="outline"
+            disabled={!p.ready}
+            onClick={() => void enterDeepFocus()}
+            className="h-11 rounded-full bg-card px-6"
+          >
+            Deep focus
+          </Button>
+        )}
 
         {p.error && (
           <p role="alert" className="text-sm text-muted-foreground">

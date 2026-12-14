@@ -1,5 +1,5 @@
-use tauri::State;
 use std::sync::Arc;
+use tauri::State;
 
 use crate::db::{
     Db,

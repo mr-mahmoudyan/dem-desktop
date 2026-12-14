@@ -1,9 +1,10 @@
-import { X } from 'lucide-react'
+import { ListTodo, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useFetcher, useLoaderData, useNavigate, useSearchParams } from 'react-router'
 import { LIST_FILTERS, nextAfterRemoval } from '@/core/next-actions/logic'
 import type { DoneRange, NextView, Quadrant, TaskEdit, TaskRow } from '@/core/next-actions/types'
 import { Segmented, inputClass } from '@/features/inbox/ui'
+import { nextActionsWindow } from '@/platform/tauri/nextActionsWindow'
 import { DoneDetail, DoneView } from './DoneView'
 import { ListView } from './ListView'
 import { MatrixView } from './MatrixView'
@@ -38,6 +39,7 @@ export function NextActionsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
+  const [windowError, setWindowError] = useState<string | null>(null)
   const [searchText, setSearchText] = useState(filters.search)
   const [now] = useState(() => Date.now())
 
@@ -94,6 +96,10 @@ export function NextActionsPage() {
   }
   const move = (id: string, quadrant: Quadrant) => submit(act, { intent: 'set-quadrant', id, quadrant })
   const update = (id: string, edit: TaskEdit) => submit(save, { intent: 'update', id, edit })
+  const openFloatingTasks = () => {
+    setWindowError(null)
+    void nextActionsWindow.show().catch(() => setWindowError('Could not open the floating task list. Try again'))
+  }
 
   const actError = act.data && !act.data.ok ? act.data.error : startError
   const saveError = save.data && !save.data.ok ? save.data.error : null
@@ -115,8 +121,16 @@ export function NextActionsPage() {
             <h1 className="m-0 text-[26px] font-semibold">Next actions</h1>
             <span className="text-[13px] text-muted-foreground">{heading}</span>
           </div>
-          <Segmented<NextView> label="View" value={view} options={VIEWS} onChange={(v) => { setSelectedId(null); setParams({ view: v === 'list' ? null : v }) }} />
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={openFloatingTasks} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium">
+              <ListTodo size={16} aria-hidden="true" />
+              Float task list
+            </button>
+            <Segmented<NextView> label="View" value={view} options={VIEWS} onChange={(v) => { setSelectedId(null); setParams({ view: v === 'list' ? null : v }) }} />
+          </div>
         </div>
+
+        {windowError && <p role="alert" className="m-0 text-sm text-destructive">{windowError}</p>}
 
         {view !== 'matrix' && (
           <div className="flex flex-wrap items-center gap-3">

@@ -32,7 +32,13 @@ import {
   timerBridge,
   unlockAudio,
 } from "@/platform";
-import { loadTarget, saveTarget, type FocusTarget } from "./focusTarget";
+import {
+  loadTarget,
+  onTargetSaved,
+  sameTarget,
+  saveTarget,
+  type FocusTarget,
+} from "./focusTarget";
 
 export interface PomodoroApi {
   ready: boolean;
@@ -56,6 +62,8 @@ export interface PomodoroApi {
   resume: () => Promise<void>;
   reset: () => Promise<void>;
   skip: () => Promise<void>;
+  /** Adds time to the running or paused break ("Add 2 minutes"). */
+  extend: (seconds: number) => Promise<void>;
 }
 
 const PomodoroContext = createContext<PomodoroApi | null>(null);
@@ -99,6 +107,24 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
     setTargetState(next);
     saveTarget(next);
   }, []);
+
+  // Other pages choose what to work on ("Start focus"). Take it over while idle; a running
+  // session keeps the task it started with, and the choice is picked up when it ends.
+  const busyRef = useRef(false);
+  busyRef.current = active !== null;
+  useEffect(
+    () =>
+      onTargetSaved((next) => {
+        if (!busyRef.current) setTargetState(next);
+      }),
+    [],
+  );
+  const loaded = state !== null;
+  useEffect(() => {
+    if (!loaded || active !== null) return;
+    const stored = loadTarget();
+    setTargetState((current) => (sameTarget(current, stored) ? current : stored));
+  }, [loaded, active]);
 
   const refresh = useCallback(async () => {
     const fresh = await repos.sessions.state();
@@ -230,6 +256,16 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
     [run, active, refresh],
   );
 
+  const extend = useCallback(
+    (seconds: number) =>
+      run(async () => {
+        if (!active || active.kind === "focus") return;
+        await repos.sessions.extend(active.id, seconds);
+        await refresh();
+      }),
+    [run, active, refresh],
+  );
+
   const selectKind = useCallback(
     (kind: SessionKind) => {
       if (!active) setSelected(kind);
@@ -251,8 +287,10 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
         ? (active.pausedRemainingMs ?? 0)
         : DURATION_SECONDS[selected] * 1000,
       title: kind === "focus" ? target.taskTitle : null,
+      session: sessionNumber(state?.cycleFocusCount ?? 0),
+      plannedMs,
     }),
-    [active, running, kind, selected, target.taskTitle],
+    [active, running, kind, selected, target.taskTitle, state?.cycleFocusCount, plannedMs],
   );
   const ready = state !== null;
   useEffect(() => {
@@ -305,8 +343,9 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       resume,
       reset,
       skip,
+      extend,
     }),
-    [ready, state, active, kind, running, remaining, plannedMs, target, setTarget, error, selectKind, start, pause, resume, reset, skip],
+    [ready, state, active, kind, running, remaining, plannedMs, target, setTarget, error, selectKind, start, pause, resume, reset, skip, extend],
   );
 
   return (

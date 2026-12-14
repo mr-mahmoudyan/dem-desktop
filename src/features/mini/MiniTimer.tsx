@@ -1,79 +1,50 @@
-import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { Icon } from "@/components/icons";
 import { formatClock } from "@/core/pomodoro/cycle";
-import type { TimerSnapshot } from "@/core/types";
 import { timerBridge } from "@/platform";
+import { useDragCursor } from "@/features/shared/useDragCursor";
+import { useTimerSnapshot } from "./useTimerSnapshot";
 
 /**
- * The floating timer: a small always-on-top pill. It only displays what the
- * main window's timer publishes and sends button presses back; it never
- * runs a timer of its own.
+ * The floating timer mirrors the main timer.
  */
 export function MiniTimer() {
-  const [snapshot, setSnapshot] = useState<TimerSnapshot | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    let cancelled = false;
-    let unlisten: (() => void) | undefined;
-
-    timerBridge
-      .current()
-      .then((current) => !cancelled && setSnapshot(current))
-      .catch(() => undefined);
-    timerBridge
-      .onSnapshot((next) => setSnapshot(next))
-      .then((stop) => {
-        if (cancelled) stop();
-        else unlisten = stop;
-      })
-      .catch(() => undefined);
-
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, []);
-
+  const { snapshot, remaining } = useTimerSnapshot();
+  const { dragRegion, onMouseDown } = useDragCursor();
   const status = snapshot?.status ?? "idle";
-  useEffect(() => {
-    if (status !== "running") return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, [status]);
-
-  const remaining =
-    snapshot === null
-      ? 0
-      : status === "running"
-        ? Math.max(snapshot.endsAt - now, 0)
-        : snapshot.remainingMs;
   const running = status === "running";
 
   return (
     <div
+      ref={dragRegion}
       data-tauri-drag-region
+      onMouseDown={onMouseDown}
       onContextMenu={(event) => {
         event.preventDefault();
-        void timerBridge.popupMenu();
       }}
-      className="flex h-14 w-full select-none items-center justify-between rounded-full bg-[#17191E] py-1.5 pl-5 pr-2 text-[#F4F2ED]"
+      className="flex h-14 w-full select-none items-center rounded-full border border-border bg-card py-1.5 pl-4 pr-2 text-foreground"
     >
-      <span
-        data-tauri-drag-region
-        className="font-display text-2xl font-light tabular-nums"
-      >
+      <span data-tauri-drag-region className="min-w-0 flex-1 text-center font-display text-2xl font-light tabular-nums">
         {formatClock(remaining)}
       </span>
-      <button
-        type="button"
-        aria-label={running ? "Pause" : status === "paused" ? "Resume" : "Start"}
-        onClick={() => void timerBridge.sendCommand("toggle")}
-        className="flex size-11 items-center justify-center rounded-full bg-[#F4F2ED] text-[#17191E] outline-none focus-visible:ring-2 focus-visible:ring-[#D08A2E]"
-      >
-        <Icon name={running ? "pause" : "play"} size={16} fill="currentColor" stroke="none" />
-      </button>
+      <div className="ml-4 flex items-center gap-1.5">
+        <button
+          type="button"
+          aria-label={running ? "Pause" : status === "paused" ? "Resume" : "Start"}
+          onClick={() => void timerBridge.sendCommand("toggle")}
+          className="flex size-8 cursor-pointer items-center justify-center rounded-full border-0 bg-secondary text-secondary-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Icon name={running ? "pause" : "play"} size={16} fill="currentColor" stroke="none" />
+        </button>
+        <button
+          type="button"
+          aria-label="Close floating timer"
+          onClick={() => void timerBridge.hideMini()}
+          className="flex size-8 cursor-pointer items-center justify-center rounded-full border-0 bg-secondary text-secondary-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

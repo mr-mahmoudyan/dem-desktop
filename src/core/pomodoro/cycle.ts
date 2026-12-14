@@ -45,6 +45,12 @@ export function progress(remaining: number, planned: number): number {
   return Math.min(Math.max(1 - remaining / planned, 0), 1);
 }
 
+/** Remaining fraction of the session, from 0 to 1. */
+export function remainingShare(remaining: number, planned: number): number {
+  if (planned <= 0) return 0;
+  return Math.min(Math.max(remaining / planned, 0), 1);
+}
+
 /** mm:ss, rounding up so a full session reads 25:00 and 00:00 means done. */
 export function formatClock(ms: number): string {
   const totalSeconds = Math.ceil(Math.max(ms, 0) / 1000);

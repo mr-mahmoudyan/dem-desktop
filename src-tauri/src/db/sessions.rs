@@ -8,6 +8,8 @@ use super::{new_id, tasks};
 use crate::error::AppError;
 
 const MAX_PLANNED_SECONDS: i64 = 3 * 60 * 60;
+/// "Add 2 minutes" on a break. One call can add at most this much.
+const MAX_EXTEND_SECONDS: i64 = 60 * 60;
 /// A session may be marked completed up to this long before its end time.
 const COMPLETION_TOLERANCE_MS: i64 = 1_500;
 const COLUMNS: &str = "id, task_id, kind, planned_seconds, started_at, ends_at, \
@@ -209,6 +211,44 @@ pub fn resume(conn: &Connection, id: &str, now: i64) -> Result<Session, AppError
     get(conn, id)
 }
 
+/// Adds time to a running or paused break. Focus sessions keep their planned length,
+/// so the time they report never drifts from what was planned.
+pub fn extend(
+    conn: &Connection,
+    id: &str,
+    extra_seconds: i64,
+    now: i64,
+) -> Result<Session, AppError> {
+    if !(1..=MAX_EXTEND_SECONDS).contains(&extra_seconds) {
+        return Err(AppError::Invalid("extraSeconds is out of range".into()));
+    }
+    let session = unfinished(conn, id)?;
+    if session.kind == SessionKind::Focus {
+        return Err(AppError::Invalid("only a break can be extended".into()));
+    }
+    let planned = session.planned_seconds + extra_seconds;
+    if planned > MAX_PLANNED_SECONDS {
+        return Err(AppError::Invalid("the break would be too long".into()));
+    }
+    let extra_ms = extra_seconds * 1000;
+    match session.paused_remaining_ms {
+        Some(remaining) => conn.execute(
+            "UPDATE focus_session SET planned_seconds = ?1, paused_remaining_ms = ?2 WHERE id = ?3",
+            params![planned, remaining + extra_ms, id],
+        )?,
+        None => {
+            if session.ends_at <= now {
+                return Err(AppError::Invalid("the break has already ended".into()));
+            }
+            conn.execute(
+                "UPDATE focus_session SET planned_seconds = ?1, ends_at = ?2 WHERE id = ?3",
+                params![planned, session.ends_at + extra_ms, id],
+            )?
+        }
+    };
+    get(conn, id)
+}
+
 pub fn finish(
     conn: &Connection,
     id: &str,
@@ -312,6 +352,98 @@ mod tests {
             assert_eq!(resumed.ends_at, T0 + 35 * MIN);
 
             assert!(matches!(resume(c, &s.id, T0), Err(AppError::Invalid(_))));
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    fn short_break(seconds: i64) -> NewSession {
+        NewSession {
+            kind: SessionKind::ShortBreak,
+            planned_seconds: seconds,
+            task_id: None,
+        }
+    }
+
+    #[test]
+    fn extending_a_running_break_moves_the_end_and_the_planned_length() {
+        let db = Db::open_in_memory().unwrap();
+        db.with(|c| {
+            let s = start(c, short_break(5 * 60), T0)?;
+            let longer = extend(c, &s.id, 120, T0 + MIN)?;
+            assert_eq!(longer.ends_at, T0 + 7 * MIN);
+            assert_eq!(longer.planned_seconds, 7 * 60);
+            assert_eq!(longer.paused_remaining_ms, None);
+            // It can be extended again.
+            assert_eq!(extend(c, &s.id, 120, T0 + 2 * MIN)?.ends_at, T0 + 9 * MIN);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn extending_a_paused_break_adds_to_the_time_left() {
+        let db = Db::open_in_memory().unwrap();
+        db.with(|c| {
+            let s = start(c, short_break(5 * 60), T0)?;
+            pause(c, &s.id, T0 + MIN)?; // 4 minutes left
+            let longer = extend(c, &s.id, 120, T0 + 10 * MIN)?;
+            assert_eq!(longer.paused_remaining_ms, Some(6 * MIN));
+            assert_eq!(longer.planned_seconds, 7 * 60);
+            // Resuming counts down the full 6 minutes.
+            assert_eq!(resume(c, &s.id, T0 + 20 * MIN)?.ends_at, T0 + 26 * MIN);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn only_a_break_that_is_still_going_can_be_extended() {
+        let db = Db::open_in_memory().unwrap();
+        db.with(|c| {
+            let f = start(c, focus(25 * 60), T0)?;
+            assert!(matches!(
+                extend(c, &f.id, 120, T0),
+                Err(AppError::Invalid(_))
+            ));
+            finish(c, &f.id, SessionOutcome::Stopped, T0 + MIN)?;
+
+            let b = start(c, short_break(5 * 60), T0 + 2 * MIN)?;
+            // Past its end time: too late.
+            assert!(matches!(
+                extend(c, &b.id, 120, T0 + 8 * MIN),
+                Err(AppError::Invalid(_))
+            ));
+            assert!(matches!(
+                extend(c, &b.id, 0, T0 + 3 * MIN),
+                Err(AppError::Invalid(_))
+            ));
+            assert!(matches!(
+                extend(c, &b.id, 3601, T0 + 3 * MIN),
+                Err(AppError::Invalid(_))
+            ));
+            assert!(matches!(
+                extend(c, "missing", 120, T0),
+                Err(AppError::NotFound)
+            ));
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn a_break_cannot_be_extended_beyond_the_longest_session() {
+        let db = Db::open_in_memory().unwrap();
+        db.with(|c| {
+            let b = start(c, short_break(MAX_PLANNED_SECONDS - 60), T0)?;
+            assert!(matches!(
+                extend(c, &b.id, 120, T0),
+                Err(AppError::Invalid(_))
+            ));
+            assert_eq!(
+                extend(c, &b.id, 60, T0)?.planned_seconds,
+                MAX_PLANNED_SECONDS
+            );
             Ok(())
         })
         .unwrap();

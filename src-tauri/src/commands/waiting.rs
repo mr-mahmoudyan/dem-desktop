@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use crate::db::gtd::waiting::{self, FollowUp, NewWaiting, WaitingEdit, WaitingQuery, WaitingRow};
 use crate::db::gtd::GtdError;
-use crate::db::{new_id, now_ms, Db};
+use crate::db::gtd::waiting::{self, FollowUp, NewWaiting, WaitingEdit, WaitingQuery, WaitingRow};
+use crate::db::{Db, new_id, now_ms};
 
 #[tauri::command]
 pub fn waiting_list(
