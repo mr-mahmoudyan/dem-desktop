@@ -141,6 +141,8 @@ pub fn run() {
             commands::sessions::session_pause,
             commands::sessions::session_resume,
             commands::sessions::session_extend,
+            commands::settings::setting_all,
+            commands::settings::setting_set,
             commands::sessions::session_finish,
             commands::stats::focus_stats,
             tray::timer_snapshot,

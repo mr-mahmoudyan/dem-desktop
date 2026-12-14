@@ -4,6 +4,7 @@ pub mod next_actions;
 pub mod notes;
 pub mod projects;
 pub mod sessions;
+pub mod settings;
 pub mod stats;
 pub mod tasks;
 pub mod trash;

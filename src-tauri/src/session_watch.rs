@@ -7,7 +7,8 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::chime::play_chime;
-use crate::session_guard::{Announcer, Freeze, RunningSession, on_quit, on_startup_recover};
+use crate::db::settings::NotifyPrefs;
+use crate::session_guard::{on_quit, on_startup_recover, Announcer, Freeze, RunningSession};
 
 /// ADAPT: implement on top of your existing session repo.
 pub trait SessionStore: Send + Sync + 'static {
@@ -17,6 +18,8 @@ pub trait SessionStore: Send + Sync + 'static {
     fn freeze(&self, id: &str, remaining_ms: i64, now: i64);
     fn heartbeat(&self) -> Option<i64>;
     fn touch_heartbeat(&self, now: i64);
+    /// Settings > Notifications: whether to show a notification and play the sound.
+    fn notify_prefs(&self) -> NotifyPrefs;
 }
 
 fn now_ms() -> i64 {
@@ -46,18 +49,23 @@ pub fn start(app: AppHandle, store: Arc<dyn SessionStore>) {
             let Some(s) = store.running() else { continue };
 
             if ann.should_fire(&s, now) {
-                thread::spawn(|| {
-                    if let Err(e) = play_chime() {
-                        eprintln!("chime failed: {e}");
-                    }
-                });
-                // ADAPT text per phase (focus / break) if you have it here.
-                let _ = app
-                    .notification()
-                    .builder()
-                    .title("DEM")
-                    .body("Time is up")
-                    .show();
+                let prefs = store.notify_prefs();
+                if prefs.sound {
+                    thread::spawn(|| {
+                        if let Err(e) = play_chime() {
+                            eprintln!("chime failed: {e}");
+                        }
+                    });
+                }
+                if prefs.desktop {
+                    // ADAPT text per phase (focus / break) if you have it here.
+                    let _ = app
+                        .notification()
+                        .builder()
+                        .title("DEM")
+                        .body("Time is up")
+                        .show();
+                }
                 let _ = app.emit("session-due", &s.id);
             } else if tick % 4 == 0 {
                 store.touch_heartbeat(now); // every ~2 s while running

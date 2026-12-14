@@ -1,24 +1,21 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const tauri = vi.hoisted(() => ({
-  emit: vi.fn(),
-  listen: vi.fn(),
-  onTheme: null as null | ((event: { payload: unknown }) => void),
+import { DEFAULT_SETTINGS } from '@/core/settings/logic'
+import { getSettings, replaceSettings } from './settingsStore'
+const settingsRepo = vi.hoisted(() => ({
+  set: vi.fn(),
+  all: vi.fn(),
+  onChanged: vi.fn(),
 }))
-vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true }))
-vi.mock('@tauri-apps/api/event', () => ({ emit: tauri.emit, listen: tauri.listen }))
+vi.mock('@/platform/settingsRepository', () => ({ settingsRepository: settingsRepo }))
 
 import { initTheme, setTheme } from './theme'
 
 beforeEach(() => {
   localStorage.clear()
+  replaceSettings(DEFAULT_SETTINGS)
   document.documentElement.classList.remove('dark')
-  tauri.emit.mockReset().mockResolvedValue(undefined)
-  tauri.listen.mockReset().mockImplementation(async (_event: string, handler: typeof tauri.onTheme) => {
-    tauri.onTheme = handler
-    return () => undefined
-  })
+  settingsRepo.set.mockReset().mockResolvedValue(undefined)
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: vi.fn(() => ({ matches: false, addEventListener: vi.fn() })),
@@ -27,16 +24,16 @@ beforeEach(() => {
 
 describe('shared app theme', () => {
   it('initializes from the saved setting and syncs changes across windows', async () => {
-    localStorage.setItem('dem-theme', 'dark')
+    replaceSettings({ ...DEFAULT_SETTINGS, 'appearance.theme': 'dark' })
     initTheme()
     expect(document.documentElement.classList.contains('dark')).toBe(true)
 
-    await Promise.resolve()
-    setTheme('light')
+    await setTheme('light')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
-    expect(tauri.emit).toHaveBeenCalledWith('theme-setting-changed', 'light')
+    expect(settingsRepo.set).toHaveBeenCalledWith('appearance.theme', 'light')
+    expect(getSettings()['appearance.theme']).toBe('light')
 
-    tauri.onTheme?.({ payload: 'dark' })
+    replaceSettings({ ...getSettings(), 'appearance.theme': 'dark' })
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 })

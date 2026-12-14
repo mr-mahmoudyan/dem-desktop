@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { replaceSettings } from "@/app/settingsStore";
+import { DEFAULT_SETTINGS } from "@/core/settings/logic";
 import type { TimerSnapshot } from "@/core/types";
 
 const bridge = vi.hoisted(() => ({
@@ -45,6 +47,7 @@ async function mount(s: TimerSnapshot) {
 }
 
 beforeEach(() => {
+  replaceSettings(DEFAULT_SETTINGS);
   bridge.push = null;
   bridge.onSnapshot.mockImplementation(async (cb: (s: TimerSnapshot) => void) => {
     bridge.push = cb;
@@ -171,5 +174,21 @@ describe("mini timer popover", () => {
     render(<MiniPopover />);
     expect(await screen.findByText("Pomodoro · Session 1 of 4")).toBeTruthy();
     expect(screen.getByText("00:00")).toBeTruthy();
+  });
+
+  it("counts sessions against the cycle you chose", async () => {
+    replaceSettings({ ...DEFAULT_SETTINGS, "timer.sessions_before_long_break": 6 });
+    await mount(snap({ session: 5 }));
+    expect(await screen.findByText("Pomodoro · Session 5 of 6")).toBeTruthy();
+  });
+
+  it("uses your session length for the ring before the first snapshot has a plan", async () => {
+    replaceSettings({ ...DEFAULT_SETTINGS, "timer.focus_minutes": 50 });
+    await mount(snap({ status: "paused", plannedMs: 0, remainingMs: 25 * MIN }));
+    await screen.findByText("25:00");
+    const circles = document.querySelectorAll("svg circle");
+    const length = 2 * Math.PI * 50;
+    const drawn = (length - Number(circles[circles.length - 1].getAttribute("stroke-dashoffset"))) / length;
+    expect(drawn).toBeCloseTo(0.5, 2); // 25 of 50 minutes left
   });
 });

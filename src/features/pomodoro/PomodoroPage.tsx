@@ -1,13 +1,10 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { ROUTES } from "@/app/routes";
+import { useTimerConfig } from "@/app/settingsStore";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import {
-  DURATION_SECONDS,
-  KIND_LABEL,
-  SESSIONS_PER_CYCLE,
-} from "@/core/pomodoro/config";
+import { KIND_LABEL } from "@/core/pomodoro/config";
 import { formatClock, progress } from "@/core/pomodoro/cycle";
 import type { SessionKind } from "@/core/types";
 import { cn } from "@/lib/utils";
@@ -62,6 +59,7 @@ function TimerRing({
 export function PomodoroPage() {
   const p = usePomodoro();
   const navigate = useNavigate();
+  const config = useTimerConfig();
   const idle = p.active === null;
 
   // Deep focus starts the session first when nothing is running. If the start fails the
@@ -75,7 +73,7 @@ export function PomodoroPage() {
   const percent = Math.round(fraction * 100);
   const subtitle =
     p.kind === "focus"
-      ? `Focus · Session ${p.sessionNumber} of ${SESSIONS_PER_CYCLE}`
+      ? `Focus · Session ${p.sessionNumber} of ${config.sessionsPerCycle}`
       : KIND_LABEL[p.kind];
 
   const primaryLabel = idle ? "Start" : p.running ? "Pause" : "Resume";
@@ -126,7 +124,7 @@ export function PomodoroPage() {
                   !idle && "cursor-default",
                 )}
               >
-                {KIND_LABEL[kind]} · {DURATION_SECONDS[kind] / 60}
+                {KIND_LABEL[kind]} · {config.durationSeconds[kind] / 60}
               </button>
             );
           })}

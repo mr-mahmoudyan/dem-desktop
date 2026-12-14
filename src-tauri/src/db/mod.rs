@@ -3,6 +3,7 @@ pub mod inbox;
 pub mod migrations;
 pub mod projects;
 pub mod sessions;
+pub mod settings;
 pub mod stats;
 pub mod tasks;
 
@@ -115,6 +116,14 @@ impl SessionStore for Db {
             Ok(value.and_then(|value| value.parse::<i64>().ok()))
         })
         .unwrap_or(None)
+    }
+
+    fn notify_prefs(&self) -> settings::NotifyPrefs {
+        self.with(|conn| Ok(settings::notify_prefs(conn)))
+            .unwrap_or(settings::NotifyPrefs {
+                desktop: true,
+                sound: true,
+            })
     }
 
     fn touch_heartbeat(&self, now: i64) {

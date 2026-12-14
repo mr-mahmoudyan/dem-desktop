@@ -4,34 +4,51 @@ import type {
   SessionKind,
   SessionOutcome,
 } from "../types";
-import { SESSIONS_PER_CYCLE, STALE_AFTER_MS } from "./config";
+import {
+  DEFAULT_TIMER_CONFIG,
+  STALE_AFTER_MS,
+  type TimerConfig,
+} from "./config";
 
 /** The session type that follows a session that just ended. */
 export function nextKind(
   finished: SessionKind,
   outcome: SessionOutcome,
   cycleFocusCount: number,
+  config: TimerConfig = DEFAULT_TIMER_CONFIG,
 ): SessionKind {
   if (finished !== "focus") return "focus";
   const earnedLongBreak =
     outcome === "completed" &&
     cycleFocusCount > 0 &&
-    cycleFocusCount % SESSIONS_PER_CYCLE === 0;
+    cycleFocusCount % config.sessionsPerCycle === 0;
   return earnedLongBreak ? "long_break" : "short_break";
 }
 
 /** Which session type to offer while nothing is running (e.g. after launch). */
-export function suggestedKind(state: PomodoroState, now: number): SessionKind {
+export function suggestedKind(
+  state: PomodoroState,
+  now: number,
+  config: TimerConfig = DEFAULT_TIMER_CONFIG,
+): SessionKind {
   const last = state.lastEnded;
   if (!last || last.endedAt === null) return "focus";
   if (now - last.endedAt > STALE_AFTER_MS) return "focus";
   if (last.kind === "focus" && last.outcome !== "completed") return "focus";
-  return nextKind(last.kind, last.outcome ?? "stopped", state.cycleFocusCount);
+  return nextKind(last.kind, last.outcome ?? "stopped", state.cycleFocusCount, config);
 }
 
-/** "Session N of 4" for the focus session that is next or running. */
-export function sessionNumber(cycleFocusCount: number): number {
-  return (cycleFocusCount % SESSIONS_PER_CYCLE) + 1;
+/** The focus session number that is next or running. */
+export function sessionNumber(
+  cycleFocusCount: number,
+  config: TimerConfig = DEFAULT_TIMER_CONFIG,
+): number {
+  return (cycleFocusCount % config.sessionsPerCycle) + 1;
+}
+
+/** Does the session that follows `finished` start by itself? (Settings > Focus timer) */
+export function autoStartsNext(finished: SessionKind, config: TimerConfig): boolean {
+  return finished === "focus" ? config.autoStartBreaks : config.autoStartFocus;
 }
 
 export function remainingMs(session: Session, now: number): number {

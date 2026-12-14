@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PomodoroState, Session } from "../types";
+import { DEFAULT_TIMER_CONFIG } from "./config";
 import {
+  autoStartsNext,
   formatClock,
   nextKind,
   progress,
@@ -48,6 +50,22 @@ describe("nextKind", () => {
     expect(nextKind("short_break", "completed", 1)).toBe("focus");
     expect(nextKind("long_break", "stopped", 0)).toBe("focus");
   });
+  it("uses the configured cycle length", () => {
+    const config = { ...DEFAULT_TIMER_CONFIG, sessionsPerCycle: 3 };
+    expect(nextKind("focus", "completed", 3, config)).toBe("long_break");
+    expect(nextKind("focus", "completed", 4, config)).toBe("short_break");
+    expect(suggestedKind(state(session(), 3), NOW + 1000, config)).toBe("long_break");
+  });
+  it("auto-starts the next session according to its kind", () => {
+    expect(autoStartsNext("focus", DEFAULT_TIMER_CONFIG)).toBe(true);
+    expect(autoStartsNext("short_break", DEFAULT_TIMER_CONFIG)).toBe(false);
+    expect(
+      autoStartsNext("long_break", {
+        ...DEFAULT_TIMER_CONFIG,
+        autoStartFocus: true,
+      }),
+    ).toBe(true);
+  });
 });
 
 describe("suggestedKind", () => {
@@ -69,7 +87,11 @@ describe("suggestedKind", () => {
 
 describe("sessionNumber", () => {
   it("counts 1 to 4 and wraps", () => {
-    expect([0, 1, 2, 3, 4, 5].map(sessionNumber)).toEqual([1, 2, 3, 4, 1, 2]);
+    expect([0, 1, 2, 3, 4, 5].map((count) => sessionNumber(count))).toEqual([1, 2, 3, 4, 1, 2]);
+  });
+  it("wraps at the configured cycle length", () => {
+    const config = { ...DEFAULT_TIMER_CONFIG, sessionsPerCycle: 3 };
+    expect([0, 1, 2, 3].map((count) => sessionNumber(count, config))).toEqual([1, 2, 3, 1]);
   });
 });
 

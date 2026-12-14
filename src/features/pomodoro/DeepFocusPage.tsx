@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
+import { useTimerConfig } from "@/app/settingsStore";
 import { ROUTES } from "@/app/routes";
 import { LogoMark } from "@/components/logo";
-import { SESSIONS_PER_CYCLE } from "@/core/pomodoro/config";
 import { formatClock, progress } from "@/core/pomodoro/cycle";
 import { setFullscreen } from "@/platform/window";
 import { ProgressRing } from "./ProgressRing";
@@ -16,6 +16,7 @@ import { usePomodoro } from "./PomodoroProvider";
 export function DeepFocusPage() {
   const p = usePomodoro();
   const navigate = useNavigate();
+  const config = useTimerConfig();
   const exit = () => navigate(ROUTES.pomodoro);
 
   useEffect(() => {
@@ -73,7 +74,7 @@ export function DeepFocusPage() {
               {formatClock(p.remainingMs)}
             </span>
             <span className="text-sm text-[#A9ACB3]">
-              Session {p.sessionNumber} of {SESSIONS_PER_CYCLE}
+              Session {p.sessionNumber} of {config.sessionsPerCycle}
             </span>
           </div>
         </div>

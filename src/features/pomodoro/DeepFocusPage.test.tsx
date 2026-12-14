@@ -3,6 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { replaceSettings } from "@/app/settingsStore";
+import { DEFAULT_SETTINGS } from "@/core/settings/logic";
 import type { PomodoroApi } from "./PomodoroProvider";
 import { makeApi, mockPomodoro, session } from "./testing";
 
@@ -38,6 +40,7 @@ function mount() {
 }
 
 beforeEach(() => {
+  replaceSettings(DEFAULT_SETTINGS);
   win.setFullscreen.mockResolvedValue(undefined);
   mockPomodoro.set(focusing());
 });
@@ -114,5 +117,11 @@ describe("Deep focus", () => {
     mockPomodoro.set(focusing({ error: "Could not pause" }));
     mount();
     expect(screen.getByRole("alert").textContent).toBe("Could not pause");
+  });
+
+  it("counts sessions against the cycle you chose", () => {
+    replaceSettings({ ...DEFAULT_SETTINGS, "timer.sessions_before_long_break": 6 });
+    mount();
+    expect(screen.getByText("Session 3 of 6")).toBeTruthy();
   });
 });

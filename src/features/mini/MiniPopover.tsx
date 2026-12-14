@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
-import { DURATION_SECONDS, KIND_LABEL, SESSIONS_PER_CYCLE } from "@/core/pomodoro/config";
+import { useTimerConfig } from "@/app/settingsStore";
+import { KIND_LABEL } from "@/core/pomodoro/config";
 import { formatClock, remainingShare } from "@/core/pomodoro/cycle";
 import { cn } from "@/lib/utils";
 import { timerBridge } from "@/platform";
@@ -15,6 +16,7 @@ import { useTimerSnapshot } from "./useTimerSnapshot";
  */
 export function MiniPopover() {
   const { snapshot, remaining } = useTimerSnapshot();
+  const config = useTimerConfig();
   const { dragRegion, onMouseDown } = useDragCursor();
 
   // The window is transparent so the rounded corners show.
@@ -39,13 +41,13 @@ export function MiniPopover() {
 
   const status = snapshot?.status ?? "idle";
   const kind = snapshot?.kind ?? "focus";
-  const planned = snapshot?.plannedMs || DURATION_SECONDS[kind] * 1000;
+  const planned = snapshot?.plannedMs || config.durationSeconds[kind] * 1000;
   // The ring shows the time left, as in the design: full when a session starts, draining to nothing.
   const fraction = remainingShare(remaining, planned);
 
   const header =
     kind === "focus"
-      ? `Pomodoro · Session ${Math.max(snapshot?.session ?? 1, 1)} of ${SESSIONS_PER_CYCLE}`
+      ? `Pomodoro · Session ${Math.max(snapshot?.session ?? 1, 1)} of ${config.sessionsPerCycle}`
       : `Pomodoro · ${KIND_LABEL[kind]}`;
   const primary = status === "running" ? "Pause" : status === "paused" ? "Resume" : "Start";
 

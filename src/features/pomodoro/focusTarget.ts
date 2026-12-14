@@ -1,3 +1,5 @@
+import { getSettings, updateSetting } from "@/app/settingsStore";
+
 /** What the user is working on: a project and one of its tasks. */
 export interface FocusTarget {
   projectId: string | null;
@@ -13,15 +15,13 @@ export const EMPTY_TARGET: FocusTarget = {
   taskTitle: null,
 };
 
-// Remembered between launches. Like the theme, this moves to the database
-// together with the other settings.
-const KEY = "dem-focus-target";
+/** Remembered between launches, in the settings (`focus.target`). */
 const EVENT = "dem-focus-target";
 
 export function loadTarget(): FocusTarget {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
+  const raw = getSettings()["focus.target"];
+  if (raw) {
+    try {
       const v = JSON.parse(raw) as Partial<FocusTarget>;
       return {
         projectId: v.projectId ?? null,
@@ -29,19 +29,17 @@ export function loadTarget(): FocusTarget {
         taskId: v.taskId ?? null,
         taskTitle: v.taskTitle ?? null,
       };
+    } catch {
+      /* damaged: start empty */
     }
-  } catch {
-    /* storage unavailable or corrupted: start empty */
   }
   return EMPTY_TARGET;
 }
 
 export function saveTarget(target: FocusTarget): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(target));
-  } catch {
-    /* storage unavailable */
-  }
+  void updateSetting("focus.target", JSON.stringify(target)).catch((error) =>
+    console.warn("Could not save the focus target", error),
+  );
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent<FocusTarget>(EVENT, { detail: target }));
   }

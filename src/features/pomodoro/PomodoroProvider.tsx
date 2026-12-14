@@ -8,12 +8,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { getSettings, useTimerConfig } from "@/app/settingsStore";
+import { KIND_LABEL } from "@/core/pomodoro/config";
 import {
-  AUTO_START_NEXT,
-  DURATION_SECONDS,
-  KIND_LABEL,
-} from "@/core/pomodoro/config";
-import {
+  autoStartsNext,
   nextKind,
   remainingMs,
   sessionNumber,
@@ -84,6 +82,15 @@ function announcement(finished: SessionKind, next: SessionKind): [string, string
   return ["Break over", "Ready for the next focus session."];
 }
 
+/** Settings > Notifications, read when a session ends. */
+function notificationPrefs(): { desktop: boolean; sound: boolean } {
+  const settings = getSettings();
+  return {
+    desktop: settings["notifications.desktop"],
+    sound: settings["notifications.sound"],
+  };
+}
+
 /**
  * Owns the timer for the whole app, so a session keeps ticking, and ends with
  * a sound and a notification, even while another page is open or the window
@@ -99,6 +106,9 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
   const completing = useRef(false);
   const targetRef = useRef(target);
   targetRef.current = target;
+  const config = useTimerConfig();
+  const configRef = useRef(config);
+  configRef.current = config;
 
   const active = state?.active ?? null;
   const running = active !== null && active.pausedRemainingMs === null;
@@ -140,7 +150,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       .then((fresh) => {
         if (cancelled) return;
         setState(fresh);
-        setSelected(suggestedKind(fresh, Date.now()));
+        setSelected(suggestedKind(fresh, Date.now(), configRef.current));
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(errorMessage(e));
@@ -163,7 +173,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       unlockAudio();
       await repos.sessions.start({
         kind,
-        plannedSeconds: DURATION_SECONDS[kind],
+        plannedSeconds: configRef.current.durationSeconds[kind],
         taskId: kind === "focus" ? targetRef.current.taskId : null,
       });
       await refresh();
@@ -178,14 +188,17 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       try {
         await repos.sessions.finish(session.id, "completed");
         const fresh = await refresh();
-        const next = nextKind(session.kind, "completed", fresh.cycleFocusCount);
+        const next = nextKind(session.kind, "completed", fresh.cycleFocusCount, configRef.current);
         setSelected(next);
 
-        playChime();
-        const [title, body] = announcement(session.kind, next);
-        void notify(title, body);
+        const { sound, desktop } = notificationPrefs();
+        if (sound) playChime();
+        if (desktop) {
+          const [title, body] = announcement(session.kind, next);
+          void notify(title, body);
+        }
 
-        if (AUTO_START_NEXT) await startKind(next);
+        if (autoStartsNext(session.kind, configRef.current)) await startKind(next);
       } catch (e) {
         setError(errorMessage(e));
       } finally {
@@ -197,7 +210,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
 
   const remaining = active
     ? remainingMs(active, now)
-    : DURATION_SECONDS[selected] * 1000;
+    : config.durationSeconds[selected] * 1000;
 
   useEffect(() => {
     if (active && running && remaining <= 0) void complete(active);
@@ -251,7 +264,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         await repos.sessions.finish(active.id, "stopped");
         const fresh = await refresh();
-        setSelected(nextKind(active.kind, "stopped", fresh.cycleFocusCount));
+        setSelected(nextKind(active.kind, "stopped", fresh.cycleFocusCount, configRef.current));
       }),
     [run, active, refresh],
   );
@@ -275,7 +288,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
 
   const kind = active?.kind ?? selected;
   const plannedMs =
-    (active ? active.plannedSeconds : DURATION_SECONDS[selected]) * 1000;
+    (active ? active.plannedSeconds : config.durationSeconds[selected]) * 1000;
 
   // Mirror the timer to the tray icon and the floating timer.
   const snapshot = useMemo<TimerSnapshot>(
@@ -285,12 +298,12 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       endsAt: active?.endsAt ?? 0,
       remainingMs: active
         ? (active.pausedRemainingMs ?? 0)
-        : DURATION_SECONDS[selected] * 1000,
+        : config.durationSeconds[selected] * 1000,
       title: kind === "focus" ? target.taskTitle : null,
-      session: sessionNumber(state?.cycleFocusCount ?? 0),
+      session: sessionNumber(state?.cycleFocusCount ?? 0, config),
       plannedMs,
     }),
-    [active, running, kind, selected, target.taskTitle, state?.cycleFocusCount, plannedMs],
+    [active, running, kind, selected, target.taskTitle, state?.cycleFocusCount, plannedMs, config],
   );
   const ready = state !== null;
   useEffect(() => {
@@ -332,7 +345,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       paused: active !== null && !running,
       remainingMs: remaining,
       plannedMs,
-      sessionNumber: sessionNumber(state?.cycleFocusCount ?? 0),
+      sessionNumber: sessionNumber(state?.cycleFocusCount ?? 0, config),
       lastEndedId: state?.lastEnded?.id ?? null,
       target,
       setTarget,
@@ -345,7 +358,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       skip,
       extend,
     }),
-    [ready, state, active, kind, running, remaining, plannedMs, target, setTarget, error, selectKind, start, pause, resume, reset, skip, extend],
+    [ready, state, active, kind, running, remaining, plannedMs, target, setTarget, error, selectKind, start, pause, resume, reset, skip, extend, config],
   );
 
   return (

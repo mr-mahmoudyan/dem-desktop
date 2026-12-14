@@ -6,7 +6,7 @@ import { Field, inputClass, outlineButton } from '@/features/inbox/ui'
 import { cn } from '@/lib/utils'
 import { DayPicker } from './DayPicker'
 import { MonthDaySelect } from './MonthDaySelect'
-import { ToggleSwitch } from './ToggleSwitch'
+import { ToggleSwitch } from '@/components/toggle-switch'
 
 interface Row {
   title: string
