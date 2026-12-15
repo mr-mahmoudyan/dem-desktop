@@ -84,9 +84,14 @@ function SelectField({
           className
         )}
       >
-        <SelectValue placeholder={placeholder} />
+        <SelectValue placeholder={placeholder}>
+          {(selectedValue) =>
+            options.find((option) => option.value === String(selectedValue))?.label ?? placeholder
+          }
+        </SelectValue>
       </SelectTrigger>
       <SelectContent align="start" className="p-1">
+        {placeholder != null && <SelectItem value={null}>{placeholder}</SelectItem>}
         {options.filter((option) => option.value !== "").map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}

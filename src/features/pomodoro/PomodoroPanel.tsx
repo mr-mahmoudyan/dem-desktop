@@ -99,7 +99,10 @@ export function PomodoroPanel() {
   const liveInProject = liveTaskId !== null && tasks.some((t) => t.id === liveTaskId);
 
   const chooseProject = (id: string | null) => {
-    if (id === null) return;
+    if (id === null) {
+      setTarget({ projectId: null, projectTitle: null, taskId: null, taskTitle: null });
+      return;
+    }
     const project = projects?.find((pr) => pr.id === id);
     if (!project) return;
     setTarget({
@@ -168,7 +171,7 @@ export function PomodoroPanel() {
 
         {projects && projects.length > 0 && (
           <Select
-            value={target.projectId ?? ""}
+            value={target.projectId}
             onValueChange={chooseProject}
             disabled={locked}
           >
@@ -176,9 +179,14 @@ export function PomodoroPanel() {
               aria-label="Project"
               className="min-h-12 w-full rounded-md border-foreground bg-card px-3.5 text-[15px] font-semibold"
             >
-              <SelectValue placeholder="Choose a project" />
+              <SelectValue placeholder="Choose a project">
+                {(selectedValue) =>
+                  projects.find((project) => project.id === String(selectedValue))?.title ?? "Choose a project"
+                }
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value={null}>No project</SelectItem>
               {projects.map((project) => (
                 <SelectItem key={project.id} value={project.id}>
                   {project.title}
