@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { SelectField } from '@/components/ui/select'
 import { useFetcher, useLoaderData, useNavigate, useSearchParams } from 'react-router'
 import { nextSelection, skipSelection } from '@/core/inbox/logic'
 import type { ClarifyInput, InboxKind } from '@/core/inbox/types'
@@ -164,15 +165,16 @@ export function InboxPage() {
             options={VISIBLE_TYPES}
             onChange={(v) => setParams({ type: v === 'all' ? null : v })}
           />
-          <select
+          <SelectField
             aria-label="Sort"
             value={query.sort}
-            onChange={(e) => setParams({ sort: e.target.value === 'oldest' ? 'oldest' : null })}
-            className={`${inputClass} w-[150px]`}
-          >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
+            onValueChange={(value) => setParams({ sort: value === 'oldest' ? 'oldest' : null })}
+            className="w-[150px]"
+            options={[
+              { value: 'newest', label: 'Newest first' },
+              { value: 'oldest', label: 'Oldest first' },
+            ]}
+          />
         </div>
 
         {items.length > 0 ? (

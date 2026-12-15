@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Quadrant, Subtask, TaskRow } from '@/core/next-actions/types'
@@ -34,6 +34,11 @@ function mount(url = '/next-actions') {
   )
   render(<RouterProvider router={router} />)
   return router
+}
+
+async function chooseOption(user: UserEvent, trigger: HTMLElement, option: string) {
+  await user.click(trigger)
+  await user.click(await screen.findByRole('option', { name: option }))
 }
 
 beforeEach(() => {
@@ -162,7 +167,7 @@ describe('List view', () => {
     const user = userEvent.setup()
     mount()
     await screen.findByText('3 to do')
-    await user.selectOptions(within(screen.getByRole('complementary')).getByLabelText('Project'), 'p2')
+    await chooseOption(user, within(screen.getByRole('complementary')).getByLabelText('Project'), 'Home')
     await waitFor(() => expect(repo.update).toHaveBeenCalledWith('a', expect.objectContaining({ projectId: 'p2' })))
   })
 
@@ -210,7 +215,7 @@ describe('Matrix view', () => {
     const user = userEvent.setup()
     mount('/next-actions?view=matrix')
     await screen.findByText('Sort by importance and urgency.')
-    await user.selectOptions(screen.getByLabelText('Move Call dentist to'), 'schedule')
+    await chooseOption(user, screen.getByLabelText('Move Call dentist to'), 'Schedule')
     await waitFor(() => expect(repo.setQuadrant).toHaveBeenCalledWith('c', 'schedule'))
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Schedule' })).getByText('Call dentist')).toBeTruthy())
   })

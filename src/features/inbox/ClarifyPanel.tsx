@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { SelectField } from '@/components/ui/select'
 import { buildClarifyInput, initialForm, primaryLabel, quickInput, type ClarifyForm } from '@/core/inbox/form'
 import { kindLabel } from '@/core/inbox/logic'
 import type { ClarifyField } from '@/core/inbox/logic'
@@ -149,14 +150,13 @@ export function ClarifyPanel(props: {
                   <SectionLabel>Organize</SectionLabel>
                   <div className="grid grid-cols-2 gap-3">
                     <Field id="clarify-project" label="Project">
-                      <select id="clarify-project" value={form.projectId} onChange={(e) => set('projectId', e.target.value)} className={inputClass}>
-                        <option value="">No project</option>
-                        {props.projects.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectField
+                        id="clarify-project"
+                        value={form.projectId}
+                        placeholder="No project"
+                        onValueChange={(value) => set('projectId', value)}
+                        options={props.projects.map((p) => ({ value: p.id, label: p.name }))}
+                      />
                     </Field>
                     <Field id="clarify-estimate" label="Estimate" error={errorFor('estimateMin')}>
                       <input id="clarify-estimate" type="text" inputMode="text" placeholder="25 min" value={form.estimate} onChange={(e) => set('estimate', e.target.value)} aria-invalid={!!errorFor('estimateMin')} className={inputClass} />

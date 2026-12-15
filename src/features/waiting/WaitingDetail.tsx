@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { SelectField } from '@/components/ui/select'
 import { parseDue } from '@/core/inbox/form'
 import { CHANNELS, SNOOZE_CHOICES, initials, todayIso } from '@/core/waiting/logic'
 import type { Channel, FollowUp, WaitingEdit, WaitingRow } from '@/core/waiting/types'
@@ -119,10 +120,17 @@ export function WaitingDetail(props: {
       </div>
 
       <Field id="w-channel" label="Channel">
-        <select id="w-channel" value={channel} onChange={(e) => { setChannel(e.target.value as Channel | ''); commit({ channel: e.target.value as Channel | '' }) }} className={inputClass}>
-          <option value="">No preference</option>
-          {CHANNELS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </select>
+        <SelectField
+          id="w-channel"
+          value={channel}
+          placeholder="No preference"
+          onValueChange={(value) => {
+            const next = value as Channel | ''
+            setChannel(next)
+            commit({ channel: next })
+          }}
+          options={CHANNELS.map((c) => ({ value: c.value, label: c.label }))}
+        />
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
@@ -135,17 +143,23 @@ export function WaitingDetail(props: {
       </div>
 
       <Field id="w-project" label="Project">
-        <select id="w-project" value={projectId} onChange={(e) => { setProjectId(e.target.value); commit({ projectId: e.target.value }) }} className={inputClass}>
-          <option value="">No project</option>
-          {props.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        <SelectField
+          id="w-project"
+          value={projectId}
+          placeholder="No project"
+          onValueChange={(value) => { setProjectId(value); commit({ projectId: value }) }}
+          options={props.projects.map((p) => ({ value: p.id, label: p.name }))}
+        />
       </Field>
 
       <Field id="w-blocks" label="Blocks this task">
-        <select id="w-blocks" value={blocks} onChange={(e) => { setBlocks(e.target.value); commit({ blocks: e.target.value }) }} className={inputClass}>
-          <option value="">Nothing</option>
-          {props.tasks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
+        <SelectField
+          id="w-blocks"
+          value={blocks}
+          placeholder="Nothing"
+          onValueChange={(value) => { setBlocks(value); commit({ blocks: value }) }}
+          options={props.tasks.map((t) => ({ value: t.id, label: t.name }))}
+        />
       </Field>
 
       <Field id="w-note" label="Note">

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Folder, NoteDetail, NoteEdit, NoteQuery } from '@/core/reference/types'
@@ -29,6 +29,11 @@ function mount(url = '/reference') {
   const router = createMemoryRouter([{ path: '/reference', loader: referenceLoader, Component: ReferencePage }], { initialEntries: [url] })
   render(<RouterProvider router={router} />)
   return router
+}
+
+async function chooseOption(user: UserEvent, trigger: HTMLElement, option: string) {
+  await user.click(trigger)
+  await user.click(await screen.findByRole('option', { name: option }))
 }
 
 beforeEach(() => {
@@ -139,7 +144,7 @@ describe('Reference page', () => {
     await screen.findByLabelText('Note title')
     await user.click(screen.getByRole('button', { name: 'Unpin note' }))
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('a', expect.objectContaining({ pinned: false })))
-    await user.selectOptions(screen.getByLabelText('Linked to'), 'p1')
+    await chooseOption(user, screen.getByLabelText('Linked to'), 'Website')
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('a', expect.objectContaining({ projectId: 'p1' })))
     const tags = screen.getByLabelText('Tags')
     await user.clear(tags)

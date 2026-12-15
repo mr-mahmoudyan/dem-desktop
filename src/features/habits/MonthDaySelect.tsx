@@ -1,19 +1,18 @@
-import { inputClass } from '@/features/inbox/ui'
+import { SelectField } from '@/components/ui/select'
 
 export function MonthDaySelect(props: { day: number; onChange: (day: number) => void }) {
   return (
     <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
       Day of month
-      <select
+      <SelectField
         aria-label="Day of month"
-        value={props.day}
-        onChange={(e) => props.onChange(Number(e.target.value))}
-        className={inputClass}
-      >
-        {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
-          <option key={day} value={day}>{day}</option>
-        ))}
-      </select>
+        value={String(props.day)}
+        onValueChange={(value) => props.onChange(Number(value))}
+        options={Array.from({ length: 31 }, (_, i) => {
+          const day = i + 1
+          return { value: String(day), label: day }
+        })}
+      />
       <span className="text-xs">Uses the last day in shorter months.</span>
     </label>
   )

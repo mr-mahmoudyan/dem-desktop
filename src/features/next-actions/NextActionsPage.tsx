@@ -1,5 +1,6 @@
 import { ListTodo, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { SelectField } from '@/components/ui/select'
 import { useFetcher, useLoaderData, useNavigate, useSearchParams } from 'react-router'
 import { LIST_FILTERS, nextAfterRemoval } from '@/core/next-actions/logic'
 import type { DoneRange, NextView, Quadrant, TaskEdit, TaskRow } from '@/core/next-actions/types'
@@ -140,10 +141,14 @@ export function NextActionsPage() {
             ) : (
               <Segmented<DoneRange> label="Period" value={filters.range} options={RANGES} onChange={(v) => setParams({ range: v === 'today' ? null : v })} />
             )}
-            <select aria-label="Project" value={filters.projectId} onChange={(e) => setParams({ project: e.target.value || null })} className={`${inputClass} w-[180px]`}>
-              <option value="">All projects</option>
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            <SelectField
+              aria-label="Project"
+              value={filters.projectId}
+              placeholder="All projects"
+              onValueChange={(value) => setParams({ project: value || null })}
+              className="w-[180px]"
+              options={projects.map((p) => ({ value: p.id, label: p.name }))}
+            />
           </div>
         )}
 

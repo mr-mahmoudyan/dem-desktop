@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { SelectField } from '@/components/ui/select'
 import { parseDue, parseEstimate } from '@/core/inbox/form'
 import { formatMinutes, sameEdit, toEdit } from '@/core/next-actions/logic'
 import type { TaskEdit, TaskRow } from '@/core/next-actions/types'
@@ -96,19 +97,17 @@ export function TaskDetail(props: {
           />
         </Field>
         <Field id="task-project" label="Project">
-          <select
+          <SelectField
             id="task-project"
             value={edit.projectId ?? ''}
-            onChange={(event) => {
-              const next = { ...edit, projectId: event.target.value || null }
+            placeholder="No project"
+            onValueChange={(value) => {
+              const next = { ...edit, projectId: value || null }
               setField('projectId', next.projectId)
               save(next)
             }}
-            className={inputClass}
-          >
-            <option value="">No project</option>
-            {props.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </select>
+            options={props.projects.map((project) => ({ value: project.id, label: project.name }))}
+          />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field id="task-estimate" label="Estimate" error={errorFor('estimateMin')}>

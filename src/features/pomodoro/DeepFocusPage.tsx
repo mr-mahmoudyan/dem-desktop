@@ -36,25 +36,25 @@ export function DeepFocusPage() {
   const percent = Math.round(fraction * 100);
 
   return (
-    <main className="flex min-h-screen flex-col items-center gap-20 overflow-y-auto bg-[#17191E] px-10 py-7 text-[#F4F2ED]">
+    <main className="dark flex min-h-screen flex-col items-center gap-20 overflow-y-auto bg-background px-10 py-7 text-foreground">
       <div className="flex w-full items-center justify-between">
         <LogoMark />
         <button
           type="button"
           onClick={exit}
-          className="min-h-11 cursor-pointer rounded-full border border-[#3A3D45] bg-transparent px-[18px] text-sm text-inherit outline-none focus-visible:ring-2 focus-visible:ring-[#D08A2E]"
+          className="min-h-11 cursor-pointer rounded-full border border-input bg-transparent px-[18px] text-sm text-inherit outline-none focus-visible:ring-2 focus-visible:ring-mark"
         >
-          Exit deep focus <span className="ml-1.5 text-[#A9ACB3]">Esc</span>
+          Exit deep focus <span className="ml-1.5 text-muted-foreground">Esc</span>
         </button>
       </div>
 
       <div className="flex flex-col items-center justify-center gap-7">
         <div className="flex flex-col items-center gap-1">
-          <span className={p.target.taskTitle ? "text-xl font-medium" : "text-xl font-medium text-[#A9ACB3]"}>
+          <span className={p.target.taskTitle ? "text-xl font-medium" : "text-xl font-medium text-muted-foreground"}>
             {p.target.taskTitle ?? "No task selected"}
           </span>
           {p.target.taskTitle && p.target.projectTitle && (
-            <span className="text-[13px] text-[#A9ACB3]">{p.target.projectTitle}</span>
+            <span className="text-[13px] text-muted-foreground">{p.target.projectTitle}</span>
           )}
         </div>
 
@@ -66,14 +66,14 @@ export function DeepFocusPage() {
             outline={212}
             fraction={fraction}
             label={`Focus timer, ${percent} percent complete`}
-            trackClass="stroke-[#2A2D34]"
-            lineClass="stroke-[#2A2D34]"
+            trackClass="stroke-secondary"
+            lineClass="stroke-secondary"
           />
           <div className="relative flex flex-col items-center gap-2">
             <span className="font-display text-[120px] font-light leading-none tracking-[-0.02em] tabular-nums">
               {formatClock(p.remainingMs)}
             </span>
-            <span className="text-sm text-[#A9ACB3]">
+            <span className="text-sm text-muted-foreground">
               Session {p.sessionNumber} of {config.sessionsPerCycle}
             </span>
           </div>
@@ -83,21 +83,21 @@ export function DeepFocusPage() {
           <button
             type="button"
             onClick={p.running ? p.pause : p.resume}
-            className="min-h-14 cursor-pointer rounded-full border-0 bg-[#F4F2ED] px-11 text-base font-semibold text-[#17191E] outline-none focus-visible:ring-2 focus-visible:ring-[#D08A2E]"
+            className="min-h-14 cursor-pointer rounded-full border-0 bg-primary px-11 text-base font-semibold text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-mark"
           >
             {p.running ? "Pause" : "Resume"}
           </button>
           <button
             type="button"
             onClick={p.reset}
-            className="min-h-14 cursor-pointer rounded-full border border-[#3A3D45] bg-transparent px-7 text-base text-inherit outline-none focus-visible:ring-2 focus-visible:ring-[#D08A2E]"
+            className="min-h-14 cursor-pointer rounded-full border border-input bg-transparent px-7 text-base text-inherit outline-none focus-visible:ring-2 focus-visible:ring-mark"
           >
             End session
           </button>
         </div>
 
         {p.error && (
-          <p role="alert" className="text-sm text-[#A9ACB3]">
+          <p role="alert" className="text-sm text-destructive">
             {p.error}
           </p>
         )}

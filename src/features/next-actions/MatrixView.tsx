@@ -1,4 +1,5 @@
 import { useState, type DragEvent } from 'react'
+import { SelectField } from '@/components/ui/select'
 import { MATRIX_QUADRANTS, chipEstimate, groupByQuadrant, quadrantLabel } from '@/core/next-actions/logic'
 import type { Quadrant, TaskRow } from '@/core/next-actions/types'
 import { cn } from '@/lib/utils'
@@ -24,14 +25,13 @@ function Chip(props: { task: TaskRow; onMove: (id: string, q: Quadrant) => void 
     >
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{task.title}</span>
       {task.estimateMin != null && <span className="text-xs text-muted-foreground">{chipEstimate(task.estimateMin)}</span>}
-      <select
+      <SelectField
         aria-label={`Move ${task.title} to`}
         value={task.quadrant}
-        onChange={(e) => props.onMove(task.id, e.target.value as Quadrant)}
-        className="min-h-9 w-[104px] cursor-pointer rounded-lg border border-border bg-card px-1.5 text-xs"
-      >
-        {MOVE_OPTIONS.map((q) => <option key={q} value={q}>{quadrantLabel(q)}</option>)}
-      </select>
+        onValueChange={(value) => props.onMove(task.id, value as Quadrant)}
+        className="min-h-9 w-[104px] px-1.5 text-xs"
+        options={MOVE_OPTIONS.map((q) => ({ value: q, label: quadrantLabel(q) }))}
+      />
     </li>
   )
 }

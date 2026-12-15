@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Habit, NewHabit, StepInput } from '@/core/habits/types'
@@ -31,6 +31,10 @@ async function mount(url = '/habits') {
 
 const row = (title: string) => within(screen.getByText(title, { selector: 'span' }).closest('li') as HTMLElement)
 const aside = () => within(screen.getByRole('complementary', { name: 'Habit details' }))
+async function chooseOption(user: UserEvent, trigger: HTMLElement, option: string) {
+  await user.click(trigger)
+  await user.click(await screen.findByRole('option', { name: option }))
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -145,9 +149,9 @@ describe('details', () => {
   it('changes routine, repeat and reminder', async () => {
     const user = userEvent.setup({ advanceTimers: () => {} })
     await mount()
-    await user.selectOptions(aside().getByLabelText('Routine'), 'Evening routine')
+    await chooseOption(user, aside().getByLabelText('Routine'), 'Evening routine')
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', frequency: 'weekly', days: WEEKDAYS, monthDay: null, reminder: false }))
-    await user.selectOptions(aside().getByLabelText('Repeat'), 'Every day')
+    await chooseOption(user, aside().getByLabelText('Repeat'), 'Every day')
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', frequency: 'weekly', days: EVERY, monthDay: null, reminder: false }))
     await user.click(aside().getByRole('switch', { name: 'Reminder' }))
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', { title: 'Morning', routine: 'evening', frequency: 'weekly', days: EVERY, monthDay: null, reminder: true }))
@@ -156,11 +160,11 @@ describe('details', () => {
   it('switches to monthly and edits the scheduled day', async () => {
     const user = userEvent.setup({ advanceTimers: () => {} })
     await mount()
-    await user.selectOptions(aside().getByLabelText('Repeat'), 'Monthly')
+    await chooseOption(user, aside().getByLabelText('Repeat'), 'Monthly')
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', {
       title: 'Morning', routine: 'morning', frequency: 'monthly', days: WEEKDAYS, monthDay: 10, reminder: false,
     }))
-    await user.selectOptions(aside().getByLabelText('Day of month'), '31')
+    await chooseOption(user, aside().getByLabelText('Day of month'), '31')
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('h1', {
       title: 'Morning', routine: 'morning', frequency: 'monthly', days: WEEKDAYS, monthDay: 31, reminder: false,
     }))
@@ -170,7 +174,7 @@ describe('details', () => {
     const user = userEvent.setup({ advanceTimers: () => {} })
     await mount()
     expect(aside().queryByRole('group', { name: 'Days' })).toBeNull()
-    await user.selectOptions(aside().getByLabelText('Repeat'), 'Custom')
+    await chooseOption(user, aside().getByLabelText('Repeat'), 'Custom')
     await user.click(within(aside().getByRole('group', { name: 'Days' })).getByRole('button', { name: 'Sat' }))
     await waitFor(() => expect(repo.update).toHaveBeenCalledWith('h1', { title: 'Morning', routine: 'morning', frequency: 'weekly', days: [0, 1, 2, 3, 4, 5], monthDay: null, reminder: false }))
   })
@@ -224,8 +228,8 @@ describe('new habit', () => {
     await user.click(screen.getByRole('button', { name: '+ New habit' }))
     const d = within(screen.getByRole('dialog', { name: 'New habit' }))
     await user.type(d.getByLabelText('Habit name'), '  Evening wind-down ')
-    await user.selectOptions(d.getByLabelText('Routine'), 'Evening routine')
-    await user.selectOptions(d.getByLabelText('Repeat'), 'Weekdays')
+    await chooseOption(user, d.getByLabelText('Routine'), 'Evening routine')
+    await chooseOption(user, d.getByLabelText('Repeat'), 'Weekdays')
     await user.type(d.getByLabelText('Step 1 name'), 'Journal')
     await user.type(d.getByLabelText('Step 1 time'), '10')
     await user.click(d.getByRole('button', { name: '+ Add step' }))
@@ -278,8 +282,8 @@ describe('new habit', () => {
     await user.click(screen.getByRole('button', { name: '+ New habit' }))
     const d = within(screen.getByRole('dialog', { name: 'New habit' }))
     await user.type(d.getByLabelText('Habit name'), 'Monthly review')
-    await user.selectOptions(d.getByLabelText('Repeat'), 'Monthly')
-    await user.selectOptions(d.getByLabelText('Day of month'), '31')
+    await chooseOption(user, d.getByLabelText('Repeat'), 'Monthly')
+    await chooseOption(user, d.getByLabelText('Day of month'), '31')
     await user.click(d.getByRole('button', { name: 'Create habit' }))
     await waitFor(() => expect(repo.create).toHaveBeenCalledWith({
       title: 'Monthly review', routine: 'anytime', frequency: 'monthly', days: EVERY, monthDay: 31, reminder: false, steps: [],

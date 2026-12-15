@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
+import { SelectField } from '@/components/ui/select'
 import { REPEAT_OPTIONS, ROUTINES, daysFor, parseMinutes, repeatKind, stepsSummary, type RepeatKind } from '@/core/habits/logic'
 import type { Frequency, NewHabit, Routine } from '@/core/habits/types'
 import { Field, inputClass, outlineButton } from '@/features/inbox/ui'
@@ -66,23 +67,24 @@ export function NewHabitDialog(props: { error: string | null; onCreate: (input: 
 
         <div className="grid grid-cols-2 gap-4">
           <Field label="Routine" id="habit-routine">
-            <select id="habit-routine" value={routine} onChange={(e) => setRoutine(e.target.value as Routine)} className={inputClass}>
-              {ROUTINES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-            </select>
+            <SelectField
+              id="habit-routine"
+              value={routine}
+              onValueChange={(value) => setRoutine(value as Routine)}
+              options={ROUTINES.map((r) => ({ value: r.value, label: r.label }))}
+            />
           </Field>
           <Field label="Repeat" id="habit-repeat">
-            <select
+            <SelectField
               id="habit-repeat"
               value={repeatKind(days, frequency)}
-              onChange={(e) => {
-                const kind = e.target.value as RepeatKind
+              onValueChange={(value) => {
+                const kind = value as RepeatKind
                 setFrequency(kind === 'monthly' ? 'monthly' : 'weekly')
                 if (kind !== 'custom' && kind !== 'monthly') setDays(daysFor(kind))
               }}
-              className={inputClass}
-            >
-              {REPEAT_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-            </select>
+              options={REPEAT_OPTIONS.map((r) => ({ value: r.value, label: r.label }))}
+            />
           </Field>
         </div>
 

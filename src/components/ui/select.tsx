@@ -31,7 +31,7 @@ function SelectTrigger({
   children,
   ...props
 }: SelectPrimitive.Trigger.Props & {
-  size?: "sm" | "default"
+  size?: "sm" | "default" | "field"
 }) {
   return (
     <SelectPrimitive.Trigger
@@ -50,6 +50,50 @@ function SelectTrigger({
         }
       />
     </SelectPrimitive.Trigger>
+  )
+}
+
+function SelectField({
+  id,
+  "aria-label": ariaLabel,
+  value,
+  onValueChange,
+  options,
+  placeholder,
+  className,
+}: {
+  id?: string
+  "aria-label"?: string
+  value: string
+  onValueChange: (value: string) => void
+  options: { value: string; label: React.ReactNode }[]
+  placeholder?: string
+  className?: string
+}) {
+  return (
+    <Select
+      value={value || null}
+      onValueChange={(next) => onValueChange(next == null ? "" : String(next))}
+    >
+      <SelectTrigger
+        id={id}
+        aria-label={ariaLabel}
+        size="field"
+        className={cn(
+          "min-h-11 w-full rounded-[10px] border-border bg-card px-3.5 text-sm text-foreground",
+          className
+        )}
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent align="start" className="p-1">
+        {options.filter((option) => option.value !== "").map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -114,7 +158,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex min-h-10 w-full cursor-default items-center gap-1.5 rounded-md border border-transparent px-2.5 py-2 pr-8 text-sm outline-hidden select-none data-[highlighted]:border-border data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[selected]:border-border data-[selected]:bg-secondary data-[selected]:font-medium data-[selected]:text-secondary-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}
@@ -187,6 +231,7 @@ function SelectScrollDownButton({
 export {
   Select,
   SelectContent,
+  SelectField,
   SelectGroup,
   SelectItem,
   SelectLabel,

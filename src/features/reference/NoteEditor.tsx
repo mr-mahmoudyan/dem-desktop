@@ -1,5 +1,6 @@
 import { Paperclip, Pin, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { SelectField } from '@/components/ui/select'
 import { applyFormat, formatBytes, parseTags, sameNote, tagsToText, type Format } from '@/core/reference/logic'
 import type { NoteDetail, NoteEdit } from '@/core/reference/types'
 import { SectionLabel, inputClass, outlineButton } from '@/features/inbox/ui'
@@ -142,17 +143,23 @@ export function NoteEditor(props: {
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
           Folder
-          <select value={form.folderId ?? ''} onChange={(e) => changeNow({ folderId: e.target.value || null })} className={inputClass}>
-            <option value="">No folder</option>
-            {props.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>
+          <SelectField
+            aria-label="Folder"
+            value={form.folderId ?? ''}
+            placeholder="No folder"
+            onValueChange={(value) => changeNow({ folderId: value || null })}
+            options={props.folders.map((f) => ({ value: f.id, label: f.name }))}
+          />
         </label>
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
           Linked to
-          <select value={form.projectId ?? ''} onChange={(e) => changeNow({ projectId: e.target.value || null })} className={inputClass}>
-            <option value="">No project</option>
-            {props.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          <SelectField
+            aria-label="Linked to"
+            value={form.projectId ?? ''}
+            placeholder="No project"
+            onValueChange={(value) => changeNow({ projectId: value || null })}
+            options={props.projects.map((p) => ({ value: p.id, label: p.name }))}
+          />
         </label>
       </div>
       <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">

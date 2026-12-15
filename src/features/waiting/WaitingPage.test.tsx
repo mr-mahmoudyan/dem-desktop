@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { todayIso } from '@/core/waiting/logic'
@@ -35,6 +35,11 @@ function mount(url = '/waiting') {
   const router = createMemoryRouter([{ path: '/waiting', loader: waitingLoader, Component: WaitingPage }], { initialEntries: [url] })
   render(<RouterProvider router={router} />)
   return router
+}
+
+async function chooseOption(user: UserEvent, trigger: HTMLElement, option: string) {
+  await user.click(trigger)
+  await user.click(await screen.findByRole('option', { name: option }))
 }
 
 beforeEach(() => {
@@ -149,9 +154,9 @@ describe('Waiting for page', () => {
     mount()
     await screen.findByText('2 need a follow-up today')
     const d = within(screen.getByRole('complementary'))
-    await user.selectOptions(d.getByLabelText('Channel'), 'phone')
+    await chooseOption(user, d.getByLabelText('Channel'), 'Phone')
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('a', expect.objectContaining({ channel: 'phone' }), today))
-    await user.selectOptions(d.getByLabelText('Blocks this task'), 't9')
+    await chooseOption(user, d.getByLabelText('Blocks this task'), 'Launch page')
     await waitFor(() => expect(repo.update).toHaveBeenLastCalledWith('a', expect.objectContaining({ blocksTaskId: 't9' }), today))
   })
 

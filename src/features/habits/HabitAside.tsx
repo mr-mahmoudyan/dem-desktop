@@ -5,6 +5,7 @@ import {
   type RepeatKind,
 } from '@/core/habits/logic'
 import type { Habit, HabitEdit, Routine, StepInput } from '@/core/habits/types'
+import { SelectField } from '@/components/ui/select'
 import { SectionLabel, inputClass, outlineButton } from '@/features/inbox/ui'
 import { cn } from '@/lib/utils'
 import { DayPicker } from './DayPicker'
@@ -74,25 +75,27 @@ export function HabitAside(props: {
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
           Repeat
-          <select
+          <SelectField
+            aria-label="Repeat"
             value={customOpen ? 'custom' : kind}
-            onChange={(e) => {
-              const k = e.target.value as RepeatKind
+            onValueChange={(value) => {
+              const k = value as RepeatKind
               setCustomOpen(k === 'custom')
               if (k === 'monthly') edit({ frequency: 'monthly', monthDay: h.monthDay ?? new Date().getDate() })
               else if (k !== 'custom') edit({ frequency: 'weekly', days: daysFor(k), monthDay: null })
               else edit({ frequency: 'weekly' })
             }}
-            className={cn(inputClass, 'text-foreground')}
-          >
-            {REPEAT_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-          </select>
+            options={REPEAT_OPTIONS.map((r) => ({ value: r.value, label: r.label }))}
+          />
         </label>
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
           Routine
-          <select value={h.routine} onChange={(e) => edit({ routine: e.target.value as Routine })} className={cn(inputClass, 'text-foreground')}>
-            {ROUTINES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-          </select>
+          <SelectField
+            aria-label="Routine"
+            value={h.routine}
+            onValueChange={(value) => edit({ routine: value as Routine })}
+            options={ROUTINES.map((r) => ({ value: r.value, label: r.label }))}
+          />
         </label>
       </div>
       {h.frequency === 'monthly' ? (
