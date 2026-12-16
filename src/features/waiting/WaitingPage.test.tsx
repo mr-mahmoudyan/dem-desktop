@@ -194,7 +194,7 @@ describe('Waiting for page', () => {
     expect(repo.create).not.toHaveBeenCalled()
     await user.type(screen.getByLabelText('Who are you waiting for?'), 'Sam')
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    await waitFor(() => expect(repo.create).toHaveBeenCalledWith({ what: 'Invoice', person: 'Sam', askedOn: today }))
+    await waitFor(() => expect(repo.create).toHaveBeenCalledWith({ what: 'Invoice', person: 'Sam', askedOn: today }, today))
     expect(await screen.findByText('Invoice', { selector: 'span' })).toBeTruthy()
   })
 

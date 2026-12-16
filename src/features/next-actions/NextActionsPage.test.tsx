@@ -67,7 +67,7 @@ describe('List view', () => {
   it('shows rows, the count and the first task in the detail panel', async () => {
     mount()
     expect(await screen.findByText('3 to do')).toBeTruthy()
-    expect(screen.getByText('Website', { selector: 'span' })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Next actions' })).getByText('Website', { selector: 'span' })).toBeTruthy()
     expect(screen.getByText('first draft', { selector: 'span' })).toBeTruthy()
     const detail = within(screen.getByRole('complementary'))
     expect((detail.getByLabelText('Task') as HTMLInputElement).value).toBe('Write copy')

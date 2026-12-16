@@ -5,7 +5,7 @@ import type { FollowUp, NewWaiting, WaitingEdit, WaitingQuery, WaitingRow } from
 export const waitingRepository: WaitingRepository = {
   list: (query: WaitingQuery, today) => invoke<WaitingRow[]>('waiting_list', { query, today }),
   dueCount: (today) => invoke<number>('waiting_due_count', { today }),
-  create: (input: NewWaiting) => invoke<void>('waiting_create', { input }),
+  create: (input: NewWaiting, today) => invoke<WaitingRow>('waiting_create', { input, today }),
   update: (taskId, edit: WaitingEdit, today) => invoke<WaitingRow>('waiting_update', { taskId, edit, today }),
   markReceived: (taskId, today) => invoke<WaitingRow>('waiting_received', { taskId, today }),
   reopen: (taskId, today) => invoke<WaitingRow>('waiting_reopen', { taskId, today }),

@@ -77,7 +77,7 @@ export function WaitingPage() {
   }
   const add = async () => {
     if (!newWhat.trim() || !newPerson.trim()) return
-    const res = await run(() => repo.create({ what: newWhat.trim(), person: newPerson.trim(), askedOn: today }))
+    const res = await run(() => repo.create({ what: newWhat.trim(), person: newPerson.trim(), askedOn: today }, today))
     if (res.ok) { setNewWhat(''); setNewPerson(''); setAdding(false) }
   }
 

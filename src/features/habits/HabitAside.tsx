@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   REPEAT_OPTIONS, ROUTINES, completion, daysFor, longestStreak, minutesText, monthGrid, parseMinutes, repeatKind, toStepInputs,
   type RepeatKind,
@@ -30,10 +30,17 @@ export function HabitAside(props: {
   const h = props.habit
   const [title, setTitle] = useState(h.title)
   const [customOpen, setCustomOpen] = useState(false)
+  const [monthlyOpen, setMonthlyOpen] = useState(h.frequency === 'monthly')
+  const [monthDay, setMonthDay] = useState(h.monthDay ?? new Date().getDate())
   const [adding, setAdding] = useState(false)
   const [stepTitle, setStepTitle] = useState('')
   const [stepTime, setStepTime] = useState('')
   const [stepError, setStepError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setMonthlyOpen(h.frequency === 'monthly')
+    setMonthDay(h.monthDay ?? new Date().getDate())
+  }, [h.frequency, h.monthDay])
 
   const kind = repeatKind(h.days, h.frequency)
   const edit = (patch: Partial<HabitEdit>) =>
@@ -81,9 +88,14 @@ export function HabitAside(props: {
             onValueChange={(value) => {
               const k = value as RepeatKind
               setCustomOpen(k === 'custom')
-              if (k === 'monthly') edit({ frequency: 'monthly', monthDay: h.monthDay ?? new Date().getDate() })
-              else if (k !== 'custom') edit({ frequency: 'weekly', days: daysFor(k), monthDay: null })
-              else edit({ frequency: 'weekly' })
+              setMonthlyOpen(k === 'monthly')
+              if (k === 'monthly') {
+                edit({ frequency: 'monthly', monthDay })
+              } else if (k !== 'custom') {
+                edit({ frequency: 'weekly', days: daysFor(k), monthDay: null })
+              } else {
+                edit({ frequency: 'weekly' })
+              }
             }}
             options={REPEAT_OPTIONS.map((r) => ({ value: r.value, label: r.label }))}
           />
@@ -98,8 +110,11 @@ export function HabitAside(props: {
           />
         </label>
       </div>
-      {h.frequency === 'monthly' ? (
-        <MonthDaySelect day={h.monthDay ?? new Date().getDate()} onChange={(monthDay) => edit({ monthDay })} />
+      {monthlyOpen ? (
+        <MonthDaySelect day={monthDay} onChange={(day) => {
+          setMonthDay(day)
+          edit({ monthDay: day })
+        }} />
       ) : (kind === 'custom' || customOpen) && <DayPicker days={h.days} onChange={(days) => edit({ days })} />}
 
       <div className="flex flex-col gap-2">

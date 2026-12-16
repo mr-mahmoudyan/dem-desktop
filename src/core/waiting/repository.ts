@@ -4,7 +4,7 @@ import type { FollowUp, NewWaiting, WaitingEdit, WaitingQuery, WaitingRow } from
 export interface WaitingRepository {
   list(query: WaitingQuery, today: string): Promise<WaitingRow[]>
   dueCount(today: string): Promise<number>
-  create(input: NewWaiting): Promise<void>
+  create(input: NewWaiting, today: string): Promise<WaitingRow>
   update(taskId: string, edit: WaitingEdit, today: string): Promise<WaitingRow>
   markReceived(taskId: string, today: string): Promise<WaitingRow>
   reopen(taskId: string, today: string): Promise<WaitingRow>
