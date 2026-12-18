@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { useTranslation } from "@/app/i18n";
 import { ROUTES } from "@/app/routes";
 import { useTimerConfig } from "@/app/settingsStore";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { KIND_LABEL } from "@/core/pomodoro/config";
 import { formatClock, progress } from "@/core/pomodoro/cycle";
 import type { SessionKind } from "@/core/types";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,7 @@ function TimerRing({
 }
 
 export function PomodoroPage() {
+  const { t } = useTranslation();
   const p = usePomodoro();
   const navigate = useNavigate();
   const config = useTimerConfig();
@@ -71,12 +72,13 @@ export function PomodoroPage() {
 
   const fraction = idle ? 0 : progress(p.remainingMs, p.plannedMs);
   const percent = Math.round(fraction * 100);
-  const subtitle =
-    p.kind === "focus"
-      ? `Focus · Session ${p.sessionNumber} of ${config.sessionsPerCycle}`
-      : KIND_LABEL[p.kind];
+  const kindLabel = (kind: SessionKind) =>
+    t(`timer.${kind === "focus" ? "focus" : kind === "short_break" ? "shortBreak" : "longBreak"}`);
+  const subtitle = p.kind === "focus"
+    ? `${kindLabel("focus")} · ${t("timer.sessionCount", { count: p.sessionNumber, total: config.sessionsPerCycle })}`
+    : kindLabel(p.kind);
 
-  const primaryLabel = idle ? "Start" : p.running ? "Pause" : "Resume";
+  const primaryLabel = idle ? t("timer.start") : p.running ? t("timer.pause") : t("timer.resume");
   const onPrimary = idle ? p.start : p.running ? p.pause : p.resume;
 
   return (
@@ -84,7 +86,7 @@ export function PomodoroPage() {
       <div className="flex min-w-0 flex-1 flex-col items-center gap-7 px-6 py-8">
         <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">
           <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">
-            Working on
+            {t("pomodoro.workingOn")}
           </span>
           <span
             className={cn(
@@ -92,7 +94,7 @@ export function PomodoroPage() {
               !p.target.taskTitle && "text-muted-foreground",
             )}
           >
-            {p.target.taskTitle ?? "No task selected"}
+            {p.target.taskTitle ?? t("pomodoro.noTaskSelected")}
           </span>
           {p.target.taskTitle && p.target.projectTitle && (
             <span className="max-w-full truncate text-sm text-muted-foreground">
@@ -103,7 +105,7 @@ export function PomodoroPage() {
 
         <div
           role="group"
-          aria-label="Session type"
+          aria-label={t("pomodoro.sessionType")}
           className="flex gap-1 rounded-full bg-secondary p-1"
         >
           {KINDS.map((kind) => {
@@ -124,7 +126,7 @@ export function PomodoroPage() {
                   !idle && "cursor-default",
                 )}
               >
-                {KIND_LABEL[kind]} · {config.durationSeconds[kind] / 60}
+                {kindLabel(kind)} · {config.durationSeconds[kind] / 60}
               </button>
             );
           })}
@@ -132,7 +134,7 @@ export function PomodoroPage() {
 
         <TimerRing
           fraction={fraction}
-          label={`${KIND_LABEL[p.kind]} timer, ${percent} percent of the session complete`}
+          label={t("pomodoro.sessionTimerPercent", { label: kindLabel(p.kind), percent })}
         >
           <span className="font-display text-[104px] font-light leading-none tracking-[-0.02em] tabular-nums">
             {formatClock(p.remainingMs)}
@@ -144,7 +146,7 @@ export function PomodoroPage() {
           <Button
             variant="outline"
             size="icon"
-            aria-label="Reset session"
+            aria-label={t("pomodoro.resetSession")}
             disabled={idle}
             onClick={p.reset}
             className="size-12 rounded-full bg-card"
@@ -163,7 +165,7 @@ export function PomodoroPage() {
           <Button
             variant="outline"
             size="icon"
-            aria-label={p.kind === "focus" ? "Skip to break" : "Skip break"}
+            aria-label={p.kind === "focus" ? t("pomodoro.skipToBreak") : t("pomodoro.skipBreak")}
             disabled={idle}
             onClick={p.skip}
             className="size-12 rounded-full bg-card"
@@ -179,7 +181,7 @@ export function PomodoroPage() {
             onClick={() => void enterDeepFocus()}
             className="h-11 rounded-full bg-card px-6"
           >
-            Deep focus
+            {t("pomodoro.deepFocus")}
           </Button>
         )}
 

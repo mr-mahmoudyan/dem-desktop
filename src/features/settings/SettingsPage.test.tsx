@@ -182,7 +182,56 @@ describe("Appearance", () => {
     await user.click(screen.getByRole("button", { name: "Dark" }));
     await waitFor(() => expect(repo.set).toHaveBeenCalledWith("appearance.theme", "dark"));
     expect(screen.getByRole("button", { name: "Dark" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("false");
+    expect(
+      within(screen.getByRole("group", { name: "Theme" }))
+        .getByRole("button", { name: "System" })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+  });
+
+  it("uses the language dropdown with native language names and saves the selection", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPage />);
+    const selector = screen.getByRole("combobox", { name: "Language" });
+    await user.click(selector);
+    await user.click(await screen.findByRole("option", { name: "🇨🇳 中文" }));
+    await waitFor(() => expect(repo.set).toHaveBeenCalledWith("appearance.language", "zh"));
+  });
+
+  it("saves Spanish from the language dropdown", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPage />);
+    await user.click(screen.getByRole("combobox", { name: "Language" }));
+    await user.click(await screen.findByRole("option", { name: "🇪🇸 Español" }));
+    await waitFor(() => expect(repo.set).toHaveBeenCalledWith("appearance.language", "es"));
+  });
+
+  it("saves Sorani Kurdish from the language dropdown", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPage />);
+    await user.click(screen.getByRole("combobox", { name: "Language" }));
+    const option = await screen.findByRole("option", { name: "کوردیی سۆرانی" });
+    expect(option.querySelector("svg")).not.toBeNull();
+    await user.click(option);
+    await waitFor(() => expect(repo.set).toHaveBeenCalledWith("appearance.language", "ckb"));
+  });
+
+  it("saves Persian from the language dropdown", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPage />);
+    await user.click(screen.getByRole("combobox", { name: "Language" }));
+    const option = await screen.findByRole("option", { name: "فارسی" });
+    expect(option.querySelector("svg")).not.toBeNull();
+    await user.click(option);
+    await waitFor(() => expect(repo.set).toHaveBeenCalledWith("appearance.language", "fa"));
+  });
+
+  it("offers and saves additional languages", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPage />);
+    await user.click(screen.getByRole("combobox", { name: "Language" }));
+    await user.click(await screen.findByRole("option", { name: "🇸🇦 العربية" }));
+    await waitFor(() => expect(repo.set).toHaveBeenCalledWith("appearance.language", "ar"));
   });
 });
 

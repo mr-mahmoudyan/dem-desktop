@@ -1,5 +1,6 @@
 import { ListTodo, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useTranslation } from '@/app/i18n'
 import { SelectField } from '@/components/ui/select'
 import { useFetcher, useLoaderData, useNavigate, useSearchParams } from 'react-router'
 import { LIST_FILTERS, nextAfterRemoval } from '@/core/next-actions/logic'
@@ -13,21 +14,10 @@ import { TaskDetail } from './TaskDetail'
 import { nextActionsLoader, type NextActionData, type NextIntent } from './nextActionsRoute'
 import { POMODORO_PATH, setFocusTarget } from './startFocus'
 
-const VIEWS: { value: NextView; label: string }[] = [
-  { value: 'list', label: 'List' },
-  { value: 'matrix', label: 'Matrix' },
-  { value: 'done', label: 'Done' },
-]
-const RANGES: { value: DoneRange; label: string }[] = [
-  { value: 'today', label: 'Today' },
-  { value: 'week', label: 'This week' },
-  { value: 'month', label: 'This month' },
-  { value: 'all', label: 'All' },
-]
-
 type Toast = { kind: 'finished'; id: string; title: string }
 
 export function NextActionsPage() {
+  const { t } = useTranslation()
   const { view, rows, totalOpen, projects, summary, filters } = useLoaderData<typeof nextActionsLoader>()
   const [, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -58,7 +48,6 @@ export function NextActionsPage() {
     if (searchText === filters.search) return
     const t = setTimeout(() => setParams({ q: searchText || null }), 200)
     return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText])
 
   useEffect(() => {
@@ -68,66 +57,74 @@ export function NextActionsPage() {
   }, [toast])
 
   // ---- actions
-  const finish = (t: TaskRow) => {
-    setSelectedId(nextAfterRemoval(rows, t.id))
-    setToast({ kind: 'finished', id: t.id, title: t.title })
-    submit(act, { intent: 'finish', id: t.id })
+  const finish = (task: TaskRow) => {
+    setSelectedId(nextAfterRemoval(rows, task.id))
+    setToast({ kind: 'finished', id: task.id, title: task.title })
+    submit(act, { intent: 'finish', id: task.id })
   }
   const undoFinish = () => {
     if (!toast) return
     submit(act, { intent: 'reopen', id: toast.id })
     setToast(null)
   }
-  const reopen = (t: TaskRow) => {
-    setSelectedId(nextAfterRemoval(rows, t.id))
-    submit(act, { intent: 'reopen', id: t.id })
+  const reopen = (task: TaskRow) => {
+    setSelectedId(nextAfterRemoval(rows, task.id))
+    submit(act, { intent: 'reopen', id: task.id })
   }
-  const start = (t: TaskRow) => {
+  const start = (task: TaskRow) => {
     setStartError(null)
     try {
-      setFocusTarget(t)
+      setFocusTarget(task)
       navigate(POMODORO_PATH)
     } catch {
-      setStartError('Could not start focus. Try again')
+      setStartError(t("nextActions.couldNotStart"))
     }
   }
-  const backToInbox = (t: TaskRow) => {
-    setSelectedId(nextAfterRemoval(rows, t.id))
-    submit(act, { intent: 'back-to-inbox', id: t.id })
+  const backToInbox = (task: TaskRow) => {
+    setSelectedId(nextAfterRemoval(rows, task.id))
+    submit(act, { intent: 'back-to-inbox', id: task.id })
   }
   const move = (id: string, quadrant: Quadrant) => submit(act, { intent: 'set-quadrant', id, quadrant })
   const update = (id: string, edit: TaskEdit) => submit(save, { intent: 'update', id, edit })
   const openFloatingTasks = () => {
     setWindowError(null)
-    void nextActionsWindow.show().catch(() => setWindowError('Could not open the floating task list. Try again'))
+    void nextActionsWindow.show().catch(() => setWindowError(t("nextActions.couldNotOpenList")))
   }
 
   const actError = act.data && !act.data.ok ? act.data.error : startError
   const saveError = save.data && !save.data.ok ? save.data.error : null
 
   const heading =
-    view === 'done' ? summary : view === 'matrix' ? 'Sort by importance and urgency.' : `${totalOpen} to do`
+    view === 'done' ? summary : view === 'matrix' ? t("nextActions.sortDescription") : t("nextActions.toDo", { count: totalOpen })
   const empty =
     view === 'done'
-      ? 'Nothing finished in this period.'
+      ? t("nextActions.emptyDone")
       : filters.search || filters.projectId || filters.quadrant
-        ? 'Nothing matches. Clear the search or filters.'
-        : 'No next actions yet. Clarify your inbox to add some.'
+        ? t("nextActions.emptyFiltered")
+        : t("nextActions.emptyList")
+  const views: { value: NextView; label: string }[] = ['list', 'matrix', 'done'].map((value) => ({
+    value: value as NextView,
+    label: t(value === 'list' ? 'nextActions.views.list' : value === 'matrix' ? 'nextActions.views.matrix' : 'nextActions.views.done'),
+  }))
+  const ranges: { value: DoneRange; label: string }[] = ['today', 'week', 'month', 'all'].map((value) => ({
+    value: value as DoneRange,
+    label: t(value === 'today' ? 'nextActions.ranges.today' : value === 'week' ? 'nextActions.ranges.week' : value === 'month' ? 'nextActions.ranges.month' : 'nextActions.ranges.all'),
+  }))
 
   return (
     <main className="flex min-h-full min-w-0 flex-1">
-      <section aria-label="Next actions" className="relative flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-8">
+      <section aria-label={t("nextActions.pageLabel")} className="relative flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-baseline gap-3.5">
-            <h1 className="m-0 text-[26px] font-semibold">Next actions</h1>
+            <h1 className="m-0 text-[26px] font-semibold">{t("nextActions.title")}</h1>
             <span className="text-[13px] text-muted-foreground">{heading}</span>
           </div>
           <div className="flex items-center gap-3">
             <button type="button" onClick={openFloatingTasks} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium">
               <ListTodo size={16} aria-hidden="true" />
-              Float task list
+              {t("nextActions.floatList")}
             </button>
-            <Segmented<NextView> label="View" value={view} options={VIEWS} onChange={(v) => { setSelectedId(null); setParams({ view: v === 'list' ? null : v }) }} />
+            <Segmented<NextView> label={t("nextActions.view")} value={view} options={views} onChange={(v) => { setSelectedId(null); setParams({ view: v === 'list' ? null : v }) }} />
           </div>
         </div>
 
@@ -135,16 +132,16 @@ export function NextActionsPage() {
 
         {view !== 'matrix' && (
           <div className="flex flex-wrap items-center gap-3">
-            <input type="search" aria-label="Search" placeholder="Search" value={searchText} onChange={(e) => setSearchText(e.target.value)} className={`${inputClass} min-w-[200px] flex-1`} />
+            <input type="search" aria-label={t("nextActions.search")} placeholder={t("nextActions.search")} value={searchText} onChange={(e) => setSearchText(e.target.value)} className={`${inputClass} min-w-[200px] flex-1`} />
             {view === 'list' ? (
-              <Segmented<Quadrant | 'all'> label="Filter" value={filters.quadrant ?? 'all'} options={LIST_FILTERS} onChange={(v) => setParams({ quadrant: v === 'all' ? null : v })} />
+              <Segmented<Quadrant | 'all'> label={t("nextActions.filter")} value={filters.quadrant ?? 'all'} options={LIST_FILTERS.map((o) => ({ ...o, label: t(`nextActions.quadrants.${o.value}`) }))} onChange={(v) => setParams({ quadrant: v === 'all' ? null : v })} />
             ) : (
-              <Segmented<DoneRange> label="Period" value={filters.range} options={RANGES} onChange={(v) => setParams({ range: v === 'today' ? null : v })} />
+              <Segmented<DoneRange> label={t("nextActions.period")} value={filters.range} options={ranges} onChange={(v) => setParams({ range: v === 'today' ? null : v })} />
             )}
             <SelectField
-              aria-label="Project"
+              aria-label={t("nextActions.project")}
               value={filters.projectId}
-              placeholder="All projects"
+              placeholder={t("nextActions.allProjects")}
               onValueChange={(value) => setParams({ project: value || null })}
               className="w-[180px]"
               options={projects.map((p) => ({ value: p.id, label: p.name }))}
@@ -166,10 +163,10 @@ export function NextActionsPage() {
 
         {toast && (
           <div role="status" className="absolute inset-x-8 bottom-6 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-sm">
-            <span className="min-w-0 truncate">Finished “{toast.title}”</span>
+            <span className="min-w-0 truncate">{t("nextActions.finished", { title: toast.title })}</span>
             <span className="flex flex-none items-center gap-1">
-              <button type="button" onClick={undoFinish} className="min-h-11 cursor-pointer border-0 bg-transparent px-2 font-semibold">Undo</button>
-              <button type="button" aria-label="Dismiss" onClick={() => setToast(null)} className="flex size-11 cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground">
+              <button type="button" onClick={undoFinish} className="min-h-11 cursor-pointer border-0 bg-transparent px-2 font-semibold">{t("nextActions.undo")}</button>
+              <button type="button" aria-label={t("nextActions.dismiss")} onClick={() => setToast(null)} className="flex size-11 cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground">
                 <X size={16} strokeWidth={1.8} aria-hidden="true" />
               </button>
             </span>

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
 import { router } from "@/app/router";
 import { loadSettings } from "@/app/settingsStore";
+import { initI18n } from "@/app/i18n";
 import { initTheme } from "@/app/theme";
 import { MiniTimer } from "@/features/mini/MiniTimer";
 import { FloatingNextActions } from "@/features/next-actions/FloatingNextActions";
@@ -20,9 +21,11 @@ async function start() {
     document.body.style.background = "transparent";
   }
 
+  // Settings and translations must be ready before any window renders.
+  await loadSettings();
+  await initI18n();
+
   if (!isFloatingTimer) {
-    // Settings first, so the theme and the timer lengths are right on the first screen.
-    await loadSettings();
     initTheme();
 
     // Dev-only: lets you try the database from the devtools console.

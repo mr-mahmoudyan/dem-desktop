@@ -6,6 +6,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::db::{settings, Db};
 use crate::error::AppError;
+use crate::tray::{self, Tray};
 
 #[derive(Serialize, Clone)]
 struct Changed {
@@ -35,4 +36,15 @@ pub async fn setting_set(
         },
     );
     Ok(stored)
+}
+
+#[tauri::command]
+pub fn set_native_labels(
+    app: AppHandle,
+    db: State<'_, Arc<Db>>,
+    tray: State<'_, Tray>,
+    labels: settings::NativeLabels,
+) -> Result<(), AppError> {
+    db.with(|conn| settings::save_native_labels(conn, &labels))?;
+    tray::set_native_labels(&app, &tray, labels)
 }

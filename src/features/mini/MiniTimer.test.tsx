@@ -36,7 +36,7 @@ describe('floating timer', () => {
     expect(playButton.className).toContain('bg-secondary')
     fireEvent.mouseDown(playButton, { button: 0 })
     expect(dragRegion.style.cursor).toBe('')
-    expect(playButton.parentElement?.className).toContain('ml-4')
+    expect(playButton.parentElement?.className).toContain('ms-4')
 
     await user.click(closeButton)
     expect(bridge.hideMini).toHaveBeenCalledOnce()

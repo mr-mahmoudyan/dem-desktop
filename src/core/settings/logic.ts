@@ -1,5 +1,6 @@
 import type { TimerConfig } from "../pomodoro/config";
-import type { NumberSettingKey, SettingKey, Settings, ThemeSetting } from "./types";
+import type { LanguageSetting, NumberSettingKey, SettingKey, Settings, ThemeSetting } from "./types";
+import { isSupportedLocale } from "@/locales/registry";
 
 export const DEFAULT_SETTINGS: Settings = {
   "timer.focus_minutes": 25,
@@ -9,6 +10,7 @@ export const DEFAULT_SETTINGS: Settings = {
   "timer.auto_start_breaks": true,
   "timer.auto_start_focus": false,
   "appearance.theme": "system",
+  "appearance.language": "system",
   "notifications.desktop": true,
   "notifications.sound": true,
   "focus.target": "",
@@ -29,6 +31,7 @@ export const THEMES: { value: ThemeSetting; label: string }[] = [
 ];
 
 const isTheme = (v: string): v is ThemeSetting => v === "light" || v === "dark" || v === "system";
+const isLanguage = (v: string): v is LanguageSetting => v === "system" || isSupportedLocale(v);
 
 /** "25" or " 25 " is a whole number. "25.5", "2 5", "abc" and "" are not. */
 export function parseWholeNumber(text: string): number | null {
@@ -46,6 +49,10 @@ export function validate<K extends SettingKey>(key: K, value: Settings[K]): stri
     return Number.isInteger(n) && n >= min && n <= max ? null : `${label} must be between ${min} and ${max} ${unit}`;
   }
   if (key === "appearance.theme") return isTheme(value as string) ? null : "Choose Light, Dark or System";
+  if (key === "appearance.language")
+    return isLanguage(value as string)
+      ? null
+      : "Choose a supported language";
   return null;
 }
 
@@ -67,6 +74,8 @@ export function parseSettings(raw: Record<string, string>): Settings {
   flag("notifications.sound");
   const theme = raw["appearance.theme"];
   if (theme !== undefined && isTheme(theme)) out["appearance.theme"] = theme;
+  const language = raw["appearance.language"];
+  if (language !== undefined && isLanguage(language)) out["appearance.language"] = language;
   if (typeof raw["focus.target"] === "string") out["focus.target"] = raw["focus.target"];
   return out;
 }

@@ -1,21 +1,21 @@
 import type { Channel, WaitingRow } from './types'
+import type { TFunction } from 'i18next'
+import { formattingLocale } from '@/app/language'
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export const CHANNELS: { value: Channel; label: string }[] = [
-  { value: 'email', label: 'Email' },
-  { value: 'phone', label: 'Phone' },
-  { value: 'chat', label: 'Chat' },
-  { value: 'in_person', label: 'In person' },
-  { value: 'other', label: 'Other' },
+  { value: 'email', label: 'email' },
+  { value: 'phone', label: 'phone' },
+  { value: 'chat', label: 'chat' },
+  { value: 'in_person', label: 'in_person' },
+  { value: 'other', label: 'other' },
 ]
 
 export const SNOOZE_CHOICES = [
-  { days: 1, label: 'Tomorrow' },
-  { days: 3, label: 'In 3 days' },
-  { days: 7, label: 'Next week' },
+  { days: 1 },
+  { days: 3 },
+  { days: 7 },
 ]
 
 /** The user's local date as "YYYY-MM-DD". */
@@ -40,44 +40,43 @@ export function initials(name: string): string {
 }
 
 /** "waiting 12 days" */
-export function waitingFor(askedOn: string | null, today: string): string | null {
+export function waitingFor(askedOn: string | null, today: string, t: TFunction): string | null {
   if (!askedOn) return null
   const n = daysBetween(askedOn, today)
   if (n < 0) return null
-  if (n === 0) return 'asked today'
-  return `waiting ${n} ${n === 1 ? 'day' : 'days'}`
-}
-
-const weekdayOf = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number)
-  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
-}
-
-const shortDate = (iso: string) => {
-  const [, m, d] = iso.split('-').map(Number)
-  return `${d} ${MONTHS[m - 1]}`
+  if (n === 0) return t('waiting.askedToday')
+  return t('waiting.waitingDays', { count: n })
 }
 
 /** "Follow up today", "Overdue 3 days", "Follow up Fri", "Follow up 24 Dec" */
-export function followUpLabel(row: Pick<WaitingRow, 'followUpOn' | 'receivedAt'>, today: string): string {
+export function followUpLabel(
+  row: Pick<WaitingRow, 'followUpOn' | 'receivedAt'>,
+  today: string,
+  locale: string,
+  t: TFunction,
+): string {
+  const localeForFormatting = formattingLocale(locale)
   if (row.receivedAt != null) {
-    const d = new Date(row.receivedAt)
-    return `Received ${d.getDate()} ${MONTHS[d.getMonth()]}`
+    const date = new Intl.DateTimeFormat(localeForFormatting, { day: 'numeric', month: 'short' }).format(row.receivedAt)
+    return t('waiting.receivedOn', { date })
   }
-  if (!row.followUpOn) return 'No follow-up date'
+  if (!row.followUpOn) return t('waiting.noFollowUpDate')
   const n = daysBetween(today, row.followUpOn)
-  if (n < 0) return `Overdue ${-n} ${-n === 1 ? 'day' : 'days'}`
-  if (n === 0) return 'Follow up today'
-  if (n === 1) return 'Follow up tomorrow'
-  if (n < 7) return `Follow up ${weekdayOf(row.followUpOn)}`
-  return `Follow up ${shortDate(row.followUpOn)}`
+  if (n < 0) return t('waiting.overdueDays', { count: -n })
+  if (n === 0) return t('waiting.followUpToday')
+  if (n === 1) return t('waiting.followUpTomorrow')
+  if (n < 7) {
+    const [y, m, d] = row.followUpOn.split('-').map(Number)
+    const weekday = new Intl.DateTimeFormat(localeForFormatting, { weekday: 'short', timeZone: 'UTC' })
+      .format(new Date(Date.UTC(y, m - 1, d)))
+    return t('waiting.followUpWeekday', { weekday })
+  }
+  const [y, m, d] = row.followUpOn.split('-').map(Number)
+  const date = new Intl.DateTimeFormat(localeForFormatting, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(y, m - 1, d)))
+  return t('waiting.followUpDate', { date })
 }
 
 export function groupWaiting(rows: WaitingRow[]): { now: WaitingRow[]; later: WaitingRow[] } {
   return { now: rows.filter((r) => r.followUpNow), later: rows.filter((r) => !r.followUpNow) }
-}
-
-export function dueHeading(count: number): string {
-  if (count === 0) return 'Nothing to follow up today'
-  return count === 1 ? '1 needs a follow-up today' : `${count} need a follow-up today`
 }

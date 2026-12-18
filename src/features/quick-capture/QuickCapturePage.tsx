@@ -1,5 +1,6 @@
 import { Paperclip, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useTranslation } from '@/app/i18n'
 import { inputClass } from '@/features/inbox/ui'
 import { errorMessage } from '@/features/shared/useRun'
 import { useDragCursor } from '@/features/shared/useDragCursor'
@@ -12,6 +13,7 @@ import { quickCapture } from '@/platform/quickCapture'
  * Esc closes and keeps the draft. The first line becomes the title, the rest the note.
  */
 export function QuickCapturePage() {
+  const { t } = useTranslation()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -98,12 +100,12 @@ export function QuickCapturePage() {
               <path d="M8 5v18h5a9 9 0 0 0 0-18z" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinejoin="round" />
               <path d="M15 10.5v7M11.5 14h7" stroke="#D08A2E" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
-            <h1 data-tauri-drag-region className="m-0 text-sm font-semibold">DEM Quick capture</h1>
+            <h1 data-tauri-drag-region className="m-0 text-sm font-semibold">{t("quickCapture.title")}</h1>
           </div>
           <button
             type="button"
-            aria-label="Close quick capture"
-            title="Close"
+            aria-label={t("quickCapture.close")}
+            title={t("common.close")}
             onClick={() => void quickCapture.hide()}
             className="flex size-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
           >
@@ -116,21 +118,21 @@ export function QuickCapturePage() {
             ref={box}
             autoFocus
             rows={2}
-            aria-label="Capture anything"
+            aria-label={t("inbox.capture.label")}
             aria-describedby="qc-hint"
-            placeholder="Capture anything"
+            placeholder={t("quickCapture.placeholder")}
             value={text}
             maxLength={21000}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
             className={cn(inputClass, 'min-h-0 min-w-0 flex-1 resize-none border-transparent bg-secondary/50 py-3', dragging && 'border-foreground ring-2 ring-foreground/20')}
           />
-          <span id="qc-hint" className="sr-only">Enter saves. Shift and Enter add a line. Escape closes.</span>
+          <span id="qc-hint" className="sr-only">{t("quickCapture.keyboardHint")}</span>
         </div>
 
         {(error || dragging) && (
           <p role={error ? 'alert' : undefined} className={cn('m-0 px-4 pb-2 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>
-            {error ?? 'Drop files to add them to your inbox'}
+            {error ?? t("inbox.capture.dropFiles")}
           </p>
         )}
 
@@ -138,18 +140,18 @@ export function QuickCapturePage() {
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
-              aria-label="Add file"
-              title="Add file"
+              aria-label={t("quickCapture.addFile")}
+              title={t("quickCapture.addFile")}
               disabled={busy}
               onClick={() => void pickFiles().then(addFiles).catch(() => {})}
               className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
             >
               <Paperclip size={17} strokeWidth={1.8} aria-hidden="true" />
             </button>
-            <span className="truncate text-xs text-muted-foreground">Enter to save</span>
+            <span className="truncate text-xs text-muted-foreground">{t("quickCapture.enterToSave")}</span>
           </div>
           <button type="button" disabled={busy || !text.trim()} onClick={save} className="min-h-9 shrink-0 cursor-pointer rounded-full border-0 bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50">
-            Save to Inbox
+            {t("quickCapture.saveToInbox")}
           </button>
         </footer>
       </main>

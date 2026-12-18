@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
+import { useTranslation } from "@/app/i18n";
 import { useTimerConfig } from "@/app/settingsStore";
 import { ROUTES } from "@/app/routes";
 import { LogoMark } from "@/components/logo";
@@ -14,6 +15,7 @@ import { usePomodoro } from "./PomodoroProvider";
  * see `redirectFor`.
  */
 export function DeepFocusPage() {
+  const { t } = useTranslation();
   const p = usePomodoro();
   const navigate = useNavigate();
   const config = useTimerConfig();
@@ -44,14 +46,14 @@ export function DeepFocusPage() {
           onClick={exit}
           className="min-h-11 cursor-pointer rounded-full border border-input bg-transparent px-[18px] text-sm text-inherit outline-none focus-visible:ring-2 focus-visible:ring-mark"
         >
-          Exit deep focus <span className="ml-1.5 text-muted-foreground">Esc</span>
+          {t("pomodoro.exitDeepFocus")} <span className="ms-1.5 text-muted-foreground">{t("common.escape")}</span>
         </button>
       </div>
 
       <div className="flex flex-col items-center justify-center gap-7">
         <div className="flex flex-col items-center gap-1">
           <span className={p.target.taskTitle ? "text-xl font-medium" : "text-xl font-medium text-muted-foreground"}>
-            {p.target.taskTitle ?? "No task selected"}
+            {p.target.taskTitle ?? t("pomodoro.noTaskSelected")}
           </span>
           {p.target.taskTitle && p.target.projectTitle && (
             <span className="text-[13px] text-muted-foreground">{p.target.projectTitle}</span>
@@ -65,7 +67,7 @@ export function DeepFocusPage() {
             stroke={10}
             outline={212}
             fraction={fraction}
-            label={`Focus timer, ${percent} percent complete`}
+            label={t("pomodoro.focusTimerPercent", { percent })}
             trackClass="stroke-secondary"
             lineClass="stroke-secondary"
           />
@@ -74,7 +76,7 @@ export function DeepFocusPage() {
               {formatClock(p.remainingMs)}
             </span>
             <span className="text-sm text-muted-foreground">
-              Session {p.sessionNumber} of {config.sessionsPerCycle}
+              {t("timer.sessionCount", { count: p.sessionNumber, total: config.sessionsPerCycle })}
             </span>
           </div>
         </div>
@@ -85,14 +87,14 @@ export function DeepFocusPage() {
             onClick={p.running ? p.pause : p.resume}
             className="min-h-14 cursor-pointer rounded-full border-0 bg-primary px-11 text-base font-semibold text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-mark"
           >
-            {p.running ? "Pause" : "Resume"}
+            {p.running ? t("timer.pause") : t("timer.resume")}
           </button>
           <button
             type="button"
             onClick={p.reset}
             className="min-h-14 cursor-pointer rounded-full border border-input bg-transparent px-7 text-base text-inherit outline-none focus-visible:ring-2 focus-visible:ring-mark"
           >
-            End session
+            {t("pomodoro.endSession")}
           </button>
         </div>
 

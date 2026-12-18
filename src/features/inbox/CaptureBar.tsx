@@ -1,5 +1,6 @@
 import { Paperclip } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
+import { useTranslation } from '@/app/i18n'
 import { cn } from '@/lib/utils'
 import { SectionLabel, inputClass } from './ui'
 
@@ -10,6 +11,7 @@ export function CaptureBar(props: {
   onText: (text: string) => void
   onPickFiles: () => void
 }) {
+  const { t } = useTranslation()
   const [text, setText] = useState('')
 
   const submit = () => {
@@ -27,13 +29,13 @@ export function CaptureBar(props: {
 
   return (
     <div className="flex flex-col gap-2.5">
-      <SectionLabel>Capture</SectionLabel>
+      <SectionLabel>{t("inbox.capture.title")}</SectionLabel>
       <div className="flex items-center gap-2">
         <input
           type="text"
-          aria-label="Capture anything"
+          aria-label={t("inbox.capture.label")}
           aria-describedby={props.error ? 'capture-error' : undefined}
-          placeholder="Capture anything, then press Enter"
+          placeholder={t("inbox.capture.placeholder")}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
@@ -42,15 +44,15 @@ export function CaptureBar(props: {
         />
         <button
           type="button"
-          aria-label="Add file from device"
-          title="Add file from device"
+          aria-label={t("inbox.capture.addFile")}
+          title={t("inbox.capture.addFile")}
           onClick={props.onPickFiles}
           className="flex size-12 flex-none cursor-pointer items-center justify-center rounded-xl border border-border bg-card"
         >
           <Paperclip size={20} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </div>
-      {props.dragging && <p className="m-0 text-xs text-muted-foreground">Drop files to add them to your inbox</p>}
+      {props.dragging && <p className="m-0 text-xs text-muted-foreground">{t("inbox.capture.dropFiles")}</p>}
       {props.error && (
         <p id="capture-error" role="alert" className="m-0 text-xs text-destructive">
           {props.error}

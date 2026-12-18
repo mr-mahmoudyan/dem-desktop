@@ -1,4 +1,5 @@
 export type TrashKind = 'inbox' | 'task' | 'project' | 'note' | 'habit'
+export type TrashDestination = 'Next actions' | 'Waiting for' | 'Maybe one day' | 'Inbox' | 'Projects' | 'Reference' | 'Habits'
 
 export interface TrashRow {
   kind: TrashKind
@@ -7,7 +8,7 @@ export interface TrashRow {
   fromProject: string | null
   deletedAt: number // Unix ms UTC
   expiresAt: number
-  restoresTo: string
+  restoresTo: TrashDestination
   notes: string
 }
 

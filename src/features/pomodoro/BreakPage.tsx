@@ -1,17 +1,20 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
+import { useTranslation } from "@/app/i18n";
 import { ROUTES } from "@/app/routes";
-import { KIND_LABEL } from "@/core/pomodoro/config";
 import { formatClock, progress } from "@/core/pomodoro/cycle";
-import { BREAK_SUGGESTIONS, EXTEND_BREAK_SECONDS } from "@/core/pomodoro/screens";
+import { EXTEND_BREAK_SECONDS } from "@/core/pomodoro/screens";
 import { ProgressRing } from "./ProgressRing";
 import { usePomodoro } from "./PomodoroProvider";
+
+const BREAK_SUGGESTION_KEYS = ["stretch", "water", "lookAway"] as const;
 
 /**
  * The break screen: a calm, full window with the time left and three things to do.
  * Esc leaves it (the break keeps running). It is only shown during a break; see `redirectFor`.
  */
 export function BreakPage() {
+  const { t } = useTranslation();
   const p = usePomodoro();
   const navigate = useNavigate();
   const leave = () => navigate(ROUTES.pomodoro);
@@ -26,16 +29,16 @@ export function BreakPage() {
 
   const fraction = progress(p.remainingMs, p.plannedMs);
   const percent = Math.round(fraction * 100);
-  const label = KIND_LABEL[p.kind] + (p.paused ? " · Paused" : "");
+  const label = `${t(`timer.${p.kind === "focus" ? "focus" : p.kind === "short_break" ? "shortBreak" : "longBreak"}`)}${p.paused ? ` · ${t("timer.paused")}` : ""}`;
 
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center gap-7 overflow-y-auto bg-background p-10 text-foreground">
       <button
         type="button"
         onClick={leave}
-        className="absolute left-6 top-6 min-h-11 cursor-pointer rounded-full border-0 bg-transparent px-3 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="absolute start-6 top-6 min-h-11 cursor-pointer rounded-full border-0 bg-transparent px-3 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        Back to DEM <span className="ml-1.5">Esc</span>
+        {t("pomodoro.backToDem")} <span className="ms-1.5">{t("common.escape")}</span>
       </button>
 
       <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
@@ -48,7 +51,7 @@ export function BreakPage() {
           outline={170}
           dotted={130}
           fraction={fraction}
-          label={`${KIND_LABEL[p.kind]} timer, ${percent} percent of the break complete`}
+          label={t("pomodoro.breakTimerPercent", { label, percent })}
         />
         <span className="relative font-display text-[72px] font-light tabular-nums">
           {formatClock(p.remainingMs)}
@@ -57,10 +60,10 @@ export function BreakPage() {
 
       {/* A new break starts with the boxes empty. */}
       <div key={p.active?.id ?? "none"} className="flex flex-col items-start">
-        {BREAK_SUGGESTIONS.map((text) => (
-          <label key={text} className="flex min-h-11 cursor-pointer items-center gap-2">
+        {BREAK_SUGGESTION_KEYS.map((key) => (
+          <label key={key} className="flex min-h-11 cursor-pointer items-center gap-2">
             <input type="checkbox" className="m-0 size-[18px] accent-foreground" />
-            <span>{text}</span>
+            <span>{t(`pomodoro.breakSuggestions.${key}`)}</span>
           </label>
         ))}
       </div>
@@ -71,18 +74,20 @@ export function BreakPage() {
           onClick={p.skip}
           className="min-h-12 cursor-pointer rounded-full border-0 bg-foreground px-6 text-[15px] font-semibold text-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Skip break
+          {t("pomodoro.skipBreak")}
         </button>
         <button
           type="button"
           onClick={() => void p.extend(EXTEND_BREAK_SECONDS)}
           className="min-h-12 cursor-pointer rounded-[10px] border border-border bg-transparent px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Add 2 minutes
+          {t("pomodoro.addMinutes", { count: 2 })}
         </button>
       </div>
 
-      <span className="text-[13px] text-muted-foreground">Next: {p.target.taskTitle ?? "Focus session"}</span>
+      <span className="text-[13px] text-muted-foreground">
+        {t("pomodoro.nextSession", { label: p.target.taskTitle ?? t("pomodoro.focusSession") })}
+      </span>
 
       {p.error && (
         <p role="alert" className="text-sm text-muted-foreground">

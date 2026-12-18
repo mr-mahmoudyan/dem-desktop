@@ -37,7 +37,7 @@ export function InboxList(props: {
               aria-current={selected ? 'true' : undefined}
               onClick={() => props.onSelect(item.id)}
               className={cn(
-                'flex min-h-16 w-full cursor-pointer items-center gap-3.5 border px-3.5 py-2 text-left',
+                'flex min-h-16 w-full cursor-pointer items-center gap-3.5 border px-3.5 py-2 text-start',
                 selected
                   ? 'rounded-xl border-foreground bg-card'
                   : 'rounded-none border-transparent border-b-border bg-transparent',

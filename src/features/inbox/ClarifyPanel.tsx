@@ -1,8 +1,9 @@
 import { X } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useTranslation } from '@/app/i18n'
 import { SelectField } from '@/components/ui/select'
-import { buildClarifyInput, initialForm, primaryLabel, quickInput, type ClarifyForm } from '@/core/inbox/form'
-import { kindLabel } from '@/core/inbox/logic'
+import { buildClarifyInput, initialForm, outcomeOf, quickInput, type ClarifyForm } from '@/core/inbox/form'
+import { formatBytes } from '@/core/inbox/logic'
 import type { ClarifyField } from '@/core/inbox/logic'
 import type { ClarifyInput, InboxItem } from '@/core/inbox/types'
 import { cn } from '@/lib/utils'
@@ -23,6 +24,7 @@ export function ClarifyPanel(props: {
   onHide: () => void
 }) {
   const { item } = props
+  const { t } = useTranslation()
   const [actionable, setActionable] = useState<'yes' | 'no'>('yes')
   const [form, setForm] = useState<ClarifyForm>(() => initialForm(item.title))
   const [fieldError, setFieldError] = useState<{ field: ClarifyField; message: string } | null>(null)
@@ -34,6 +36,13 @@ export function ClarifyPanel(props: {
   const errorFor = (f: ClarifyField) => (fieldError?.field === f ? fieldError.message : undefined)
 
   const quick = (outcome: Quick) => props.onClarify(quickInput(item.id, outcome))
+  const primaryAction = outcomeOf(form)
+  const itemKind = t(`inbox.types.${item.kind}`)
+  const kindLabel = item.kind === 'file' && item.fileSize != null
+    ? `${itemKind} · ${formatBytes(item.fileSize)}`
+    : item.kind === 'voice' && item.durationMs != null
+      ? `${itemKind} · ${Math.floor(Math.round(item.durationMs / 1000) / 60)}:${String(Math.round(item.durationMs / 1000) % 60).padStart(2, '0')}`
+      : itemKind
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
@@ -54,15 +63,15 @@ export function ClarifyPanel(props: {
     )
 
   return (
-    <aside aria-label="Clarify and organize" className="flex w-[400px] flex-none flex-col gap-[18px] border-l border-border bg-card p-6">
+    <aside aria-label={t("inbox.clarify.panelLabel")} className="flex w-[400px] flex-none flex-col gap-[18px] border-s border-border bg-card p-6">
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-0.5">
-          <h2 className="m-0 text-base font-semibold">Clarify</h2>
-          <span className="text-xs text-muted-foreground">Optional. Ignore it and keep capturing.</span>
+          <h2 className="m-0 text-base font-semibold">{t("inbox.clarify.title")}</h2>
+          <span className="text-xs text-muted-foreground">{t("inbox.clarify.description")}</span>
         </div>
         <button
           type="button"
-          aria-label="Hide clarify panel"
+          aria-label={t("inbox.clarify.hide")}
           onClick={props.onHide}
           className="flex size-11 cursor-pointer items-center justify-center rounded-[10px] border-0 bg-transparent text-muted-foreground"
         >
@@ -74,41 +83,41 @@ export function ClarifyPanel(props: {
         <div className="flex flex-col gap-1.5">
           <span className="text-base font-semibold [overflow-wrap:anywhere]">{item.title}</span>
           {item.note && <p className="m-0 line-clamp-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">{item.note}</p>}
-          {item.kind !== 'text' && <span className="text-xs text-muted-foreground">{kindLabel(item)}</span>}
+          {item.kind !== 'text' && <span className="text-xs text-muted-foreground">{kindLabel}</span>}
         </div>
 
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-[13px] font-medium">Actionable?</span>
+            <span className="text-[13px] font-medium">{t("inbox.clarify.actionableQuestion")}</span>
             <Segmented
-              label="Actionable"
+              label={t("inbox.clarify.actionable")}
               value={actionable}
               onChange={setActionable}
               options={[
-                { value: 'yes', label: 'Yes' },
-                { value: 'no', label: 'No' },
+                { value: 'yes', label: t("inbox.clarify.yes") },
+                { value: 'no', label: t("inbox.clarify.no") },
               ]}
             />
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={outlineButton} disabled={props.busy} onClick={() => quick('done')}>
-              Do it now (2 min)
+              {t("inbox.clarify.doNow")}
             </button>
             <button type="button" className={outlineButton} disabled={props.busy} onClick={() => quick('maybe_one_day')}>
-              Maybe one day
+              {t("inbox.clarify.maybeOneDay")}
             </button>
             <button type="button" className={outlineButton} disabled={props.busy} onClick={() => quick('reference')}>
-              Reference
+              {t("inbox.clarify.reference")}
             </button>
             <button type="button" className={outlineButton} disabled={props.busy} onClick={props.onTrash}>
-              Trash
+              {t("inbox.trash")}
             </button>
           </div>
         </div>
 
         {actionable === 'yes' && (
           <>
-            <Field id="clarify-text" label="Next action and context" error={errorFor('actionText')}>
+            <Field id="clarify-text" label={t("inbox.clarify.nextActionContext")} error={errorFor('actionText')}>
               <textarea
                 id="clarify-text"
                 rows={2}
@@ -118,7 +127,7 @@ export function ClarifyPanel(props: {
                 maxLength={1000}
                 aria-invalid={!!errorFor('actionText')}
                 aria-describedby={errorFor('actionText') ? 'clarify-text-error' : undefined}
-                placeholder="Start with a verb, then add where or what you need, like @computer"
+                placeholder={t("inbox.clarify.nextActionPlaceholder")}
                 className={cn(inputClass, 'resize-none py-3')}
               />
             </Field>
@@ -129,43 +138,43 @@ export function ClarifyPanel(props: {
               onClick={() => set('isProject', !form.isProject)}
               className={cn(outlineButton, 'self-start', form.isProject && 'border-foreground font-semibold')}
             >
-              More than one step? Make it a project
+              {t("inbox.clarify.makeProject")}
             </button>
 
             {!form.isProject && (
               <>
                 <div className="flex flex-col gap-2">
-                  <span className="text-xs text-muted-foreground">Eisenhower</span>
-                  <div role="group" aria-label="Importance and urgency" className="flex gap-2">
+                  <span className="text-xs text-muted-foreground">{t("inbox.clarify.eisenhower")}</span>
+                  <div role="group" aria-label={t("inbox.clarify.importanceUrgency")} className="flex gap-2">
                     <button type="button" aria-pressed={form.important} className={toggle(form.important, 'flex-1')} onClick={() => set('important', !form.important)}>
-                      Important
+                      {t("inbox.clarify.important")}
                     </button>
                     <button type="button" aria-pressed={form.urgent} className={toggle(form.urgent, 'flex-1')} onClick={() => set('urgent', !form.urgent)}>
-                      Urgent
+                      {t("inbox.clarify.urgent")}
                     </button>
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-3">
-                  <SectionLabel>Organize</SectionLabel>
+                  <SectionLabel>{t("inbox.clarify.organize")}</SectionLabel>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field id="clarify-project" label="Project">
+                    <Field id="clarify-project" label={t("inbox.clarify.project")}>
                       <SelectField
                         id="clarify-project"
                         value={form.projectId}
-                        placeholder="No project"
+                        placeholder={t("inbox.clarify.noProject")}
                         onValueChange={(value) => set('projectId', value)}
                         options={props.projects.map((p) => ({ value: p.id, label: p.name }))}
                       />
                     </Field>
-                    <Field id="clarify-estimate" label="Estimate" error={errorFor('estimateMin')}>
-                      <input id="clarify-estimate" type="text" inputMode="text" placeholder="25 min" value={form.estimate} onChange={(e) => set('estimate', e.target.value)} aria-invalid={!!errorFor('estimateMin')} className={inputClass} />
+                    <Field id="clarify-estimate" label={t("inbox.clarify.estimate")} error={errorFor('estimateMin')}>
+                      <input id="clarify-estimate" type="text" inputMode="text" placeholder={t("inbox.clarify.estimatePlaceholder")} value={form.estimate} onChange={(e) => set('estimate', e.target.value)} aria-invalid={!!errorFor('estimateMin')} className={inputClass} />
                     </Field>
-                    <Field id="clarify-due" label="Due" error={errorFor('dueDate')}>
-                      <input id="clarify-due" type="text" placeholder="tomorrow, mon, 2026-12-24" value={form.due} onChange={(e) => set('due', e.target.value)} aria-invalid={!!errorFor('dueDate')} className={inputClass} />
+                    <Field id="clarify-due" label={t("inbox.clarify.due")} error={errorFor('dueDate')}>
+                      <input id="clarify-due" type="text" placeholder={t("inbox.clarify.duePlaceholder")} value={form.due} onChange={(e) => set('due', e.target.value)} aria-invalid={!!errorFor('dueDate')} className={inputClass} />
                     </Field>
-                    <Field id="clarify-who" label="Waiting for" error={errorFor('waitingFor')}>
-                      <input id="clarify-who" type="text" placeholder="Person" value={form.waitingFor} onChange={(e) => set('waitingFor', e.target.value)} maxLength={200} aria-invalid={!!errorFor('waitingFor')} className={inputClass} />
+                    <Field id="clarify-who" label={t("inbox.clarify.waitingFor")} error={errorFor('waitingFor')}>
+                      <input id="clarify-who" type="text" placeholder={t("inbox.clarify.person")} value={form.waitingFor} onChange={(e) => set('waitingFor', e.target.value)} maxLength={200} aria-invalid={!!errorFor('waitingFor')} className={inputClass} />
                     </Field>
                   </div>
                 </div>
@@ -187,14 +196,14 @@ export function ClarifyPanel(props: {
               disabled={props.busy}
               className="min-h-12 cursor-pointer rounded-full border-0 bg-foreground px-[22px] text-[15px] font-semibold text-background disabled:opacity-60"
             >
-              {primaryLabel(form)}
+              {t(`inbox.clarify.primaryAction.${primaryAction === 'waiting_for' ? 'waiting' : primaryAction === 'next_action' ? 'nextAction' : 'project'}`)}
             </button>
           )}
           <button type="button" disabled={props.busy} onClick={props.onTrash} className="min-h-12 cursor-pointer border-0 bg-transparent px-4 text-[15px] text-muted-foreground">
-            Trash
+            {t("inbox.trash")}
           </button>
           <button type="button" onClick={props.onSkip} className="min-h-12 cursor-pointer border-0 bg-transparent px-4 text-[15px] text-muted-foreground">
-            Skip
+            {t("inbox.clarify.skip")}
           </button>
         </div>
       </form>

@@ -126,6 +126,14 @@ impl SessionStore for Db {
             })
     }
 
+    fn native_labels(&self) -> settings::NativeLabels {
+        self.with(|conn| settings::native_labels(conn))
+            .unwrap_or_else(|error| {
+                eprintln!("[dem] could not read native labels: {error}");
+                settings::NativeLabels::english()
+            })
+    }
+
     fn touch_heartbeat(&self, now: i64) {
         let _ = self.with(|conn| {
             conn.execute(

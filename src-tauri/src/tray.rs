@@ -19,7 +19,7 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
-use crate::db::{now_ms, sessions::SessionKind};
+use crate::db::{now_ms, sessions::SessionKind, settings::NativeLabels};
 use crate::error::AppError;
 
 pub const MAIN: &str = "main";
@@ -87,6 +87,13 @@ pub struct Tray {
     status: MenuItem<tauri::Wry>,
     toggle: MenuItem<tauri::Wry>,
     skip: MenuItem<tauri::Wry>,
+    popover: MenuItem<tauri::Wry>,
+    float: MenuItem<tauri::Wry>,
+    next_actions: MenuItem<tauri::Wry>,
+    capture: MenuItem<tauri::Wry>,
+    open: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+    labels: Mutex<NativeLabels>,
     idle_image: Image<'static>,
 }
 
@@ -95,11 +102,11 @@ fn clock(ms: i64) -> String {
     format!("{:02}:{:02}", seconds / 60, seconds % 60)
 }
 
-fn kind_label(kind: SessionKind) -> &'static str {
+fn kind_label(kind: SessionKind, labels: &NativeLabels) -> &str {
     match kind {
-        SessionKind::Focus => "Focus",
-        SessionKind::ShortBreak => "Short break",
-        SessionKind::LongBreak => "Long break",
+        SessionKind::Focus => &labels.focus,
+        SessionKind::ShortBreak => &labels.short_break,
+        SessionKind::LongBreak => &labels.long_break,
     }
 }
 
@@ -156,7 +163,7 @@ fn toggle_mini(app: &AppHandle) {
 fn create_mini(app: &tauri::App) -> tauri::Result<()> {
     let window =
         WebviewWindowBuilder::new(app, MINI, WebviewUrl::App("index.html?window=mini".into()))
-            .title("DEM timer")
+            .title(NativeLabels::english().window_title)
             .inner_size(176.0, 56.0)
             .decorations(false)
             .transparent(true)
@@ -200,33 +207,31 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     create_mini(app)?;
 
     let handle = app.handle();
-    let status = MenuItem::with_id(handle, "status", "DEM · Ready", false, None::<&str>)?;
-    let toggle = MenuItem::with_id(handle, "toggle", "Start", true, None::<&str>)?;
-    let skip = MenuItem::with_id(handle, "skip", "Skip", false, None::<&str>)?;
-    let popover = MenuItem::with_id(handle, "popover", "Mini timer", true, None::<&str>)?;
-    let float = MenuItem::with_id(handle, "float", "Floating timer", true, None::<&str>)?;
+    let labels = app
+        .state::<std::sync::Arc<crate::db::Db>>()
+        .with(|conn| crate::db::settings::native_labels(conn))
+        .map_err(|_| tauri::Error::AssetNotFound("native labels".into()))?;
+    let status = MenuItem::with_id(handle, "status", &labels.ready, false, None::<&str>)?;
+    let toggle = MenuItem::with_id(handle, "toggle", &labels.start, true, None::<&str>)?;
+    let skip = MenuItem::with_id(handle, "skip", &labels.skip, false, None::<&str>)?;
+    let popover = MenuItem::with_id(handle, "popover", &labels.mini_timer, true, None::<&str>)?;
+    let float = MenuItem::with_id(handle, "float", &labels.floating_timer, true, None::<&str>)?;
     let next_actions =
-        MenuItem::with_id(handle, "next_actions", "Next actions", true, None::<&str>)?;
-    let capture = MenuItem::with_id(handle, "quick_capture", "Quick capture", true, None::<&str>)?;
-    let open = MenuItem::with_id(handle, "open", "Open DEM", true, None::<&str>)?;
-    let quit = MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?;
-    let line_a = PredefinedMenuItem::separator(handle)?;
-    let line_b = PredefinedMenuItem::separator(handle)?;
-    let menu = Menu::with_items(
+        MenuItem::with_id(handle, "next_actions", &labels.next_actions, true, None::<&str>)?;
+    let capture = MenuItem::with_id(handle, "quick_capture", &labels.quick_capture, true, None::<&str>)?;
+    let open = MenuItem::with_id(handle, "open", &labels.open, true, None::<&str>)?;
+    let quit = MenuItem::with_id(handle, "quit", &labels.quit, true, None::<&str>)?;
+    let menu = make_menu(
         handle,
-        &[
-            &status,
-            &line_a,
-            &toggle,
-            &skip,
-            &line_b,
-            &popover,
-            &float,
-            &next_actions,
-            &capture,
-            &open,
-            &quit,
-        ],
+        &status,
+        &toggle,
+        &skip,
+        &popover,
+        &float,
+        &next_actions,
+        &capture,
+        &open,
+        &quit,
     )?;
 
     let idle_image = Image::from_bytes(include_bytes!("../icons/tray/idle.png"))?;
@@ -243,6 +248,13 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         status,
         toggle,
         skip,
+        popover,
+        float,
+        next_actions,
+        capture,
+        open,
+        quit,
+        labels: Mutex::new(labels),
         idle_image,
     });
 
@@ -258,6 +270,29 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+fn make_menu(
+    handle: &AppHandle,
+    status: &MenuItem<tauri::Wry>,
+    toggle: &MenuItem<tauri::Wry>,
+    skip: &MenuItem<tauri::Wry>,
+    popover: &MenuItem<tauri::Wry>,
+    float: &MenuItem<tauri::Wry>,
+    next_actions: &MenuItem<tauri::Wry>,
+    capture: &MenuItem<tauri::Wry>,
+    open: &MenuItem<tauri::Wry>,
+    quit: &MenuItem<tauri::Wry>,
+) -> tauri::Result<Menu<tauri::Wry>> {
+    let line_a = PredefinedMenuItem::separator(handle)?;
+    let line_b = PredefinedMenuItem::separator(handle)?;
+    Menu::with_items(
+        handle,
+        &[
+            status, &line_a, toggle, skip, &line_b, popover, float, next_actions, capture, open,
+            quit,
+        ],
+    )
+}
+
 fn refresh_text(app: &AppHandle) {
     let Some(tray) = app.try_state::<Tray>() else {
         return;
@@ -269,7 +304,11 @@ fn refresh_text(app: &AppHandle) {
     drop(guard);
 
     let time = clock(snap.remaining(now_ms()));
-    let label = kind_label(snap.kind);
+    let labels = match tray.labels.lock() {
+        Ok(labels) => labels.clone(),
+        Err(_) => return,
+    };
+    let label = kind_label(snap.kind, &labels);
     let task = snap
         .title
         .as_deref()
@@ -278,7 +317,7 @@ fn refresh_text(app: &AppHandle) {
         .unwrap_or_default();
 
     let (title, line) = match snap.status {
-        TimerStatus::Idle => (None, "DEM · Ready".to_string()),
+        TimerStatus::Idle => (None, labels.ready.clone()),
         TimerStatus::Running => {
             let short = if snap.kind == SessionKind::Focus {
                 time.clone()
@@ -293,7 +332,10 @@ fn refresh_text(app: &AppHandle) {
             } else {
                 format!("Ⅱ {label} {time}")
             };
-            (Some(short), format!("Paused · {label} · {time}{task}"))
+            (
+                Some(short),
+                format!("{} · {label} · {time}{task}", labels.paused),
+            )
         }
     };
 
@@ -306,15 +348,78 @@ fn apply_snapshot(app: &AppHandle, tray: &Tray, snap: &TimerSnapshot) {
     // indicator belongs beside the countdown title, not in place of the mark.
     let _ = tray.icon.set_icon(Some(tray.idle_image.clone()));
 
+    let labels = match tray.labels.lock() {
+        Ok(labels) => labels.clone(),
+        Err(_) => return,
+    };
     let toggle_text = match snap.status {
-        TimerStatus::Idle => "Start",
-        TimerStatus::Running => "Pause",
-        TimerStatus::Paused => "Resume",
+        TimerStatus::Idle => &labels.start,
+        TimerStatus::Running => &labels.pause,
+        TimerStatus::Paused => &labels.resume,
     };
     let _ = tray.toggle.set_text(toggle_text);
     let _ = tray.skip.set_enabled(snap.status != TimerStatus::Idle);
 
     refresh_text(app);
+}
+
+pub fn set_native_labels(
+    app: &AppHandle,
+    tray: &Tray,
+    labels: NativeLabels,
+) -> Result<(), AppError> {
+    let status = &tray.status;
+    let toggle = &tray.toggle;
+    let skip = &tray.skip;
+    let popover = &tray.popover;
+    let float = &tray.float;
+    let next_actions = &tray.next_actions;
+    let capture = &tray.capture;
+    let open = &tray.open;
+    let quit = &tray.quit;
+    skip.set_text(&labels.skip).map_err(|_| AppError::Internal)?;
+    let menu = make_menu(
+        app,
+        status,
+        toggle,
+        skip,
+        popover,
+        float,
+        next_actions,
+        capture,
+        open,
+        quit,
+    )
+    .map_err(|_| AppError::Internal)?;
+
+    status.set_text(&labels.ready).map_err(|_| AppError::Internal)?;
+    popover
+        .set_text(&labels.mini_timer)
+        .map_err(|_| AppError::Internal)?;
+    float
+        .set_text(&labels.floating_timer)
+        .map_err(|_| AppError::Internal)?;
+    next_actions
+        .set_text(&labels.next_actions)
+        .map_err(|_| AppError::Internal)?;
+    capture
+        .set_text(&labels.quick_capture)
+        .map_err(|_| AppError::Internal)?;
+    open.set_text(&labels.open).map_err(|_| AppError::Internal)?;
+    quit.set_text(&labels.quit).map_err(|_| AppError::Internal)?;
+    tray.icon.set_menu(Some(menu)).map_err(|_| AppError::Internal)?;
+    *tray.labels.lock().map_err(|_| AppError::Internal)? = labels;
+    if let Some(mini) = app.get_webview_window(MINI) {
+        mini.set_title(&tray.labels.lock().map_err(|_| AppError::Internal)?.window_title)
+            .map_err(|_| AppError::Internal)?;
+    }
+    let snapshot = tray
+        .snapshot
+        .lock()
+        .map_err(|_| AppError::Internal)?
+        .clone();
+    apply_snapshot(app, tray, &snapshot);
+    Ok(())
 }
 
 /// Called by the UI whenever the timer changes (start, pause, resume, end...).

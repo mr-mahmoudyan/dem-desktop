@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::chime::play_chime;
-use crate::db::settings::NotifyPrefs;
+use crate::db::settings::{NativeLabels, NotifyPrefs};
 use crate::session_guard::{on_quit, on_startup_recover, Announcer, Freeze, RunningSession};
 
 /// ADAPT: implement on top of your existing session repo.
@@ -20,6 +20,7 @@ pub trait SessionStore: Send + Sync + 'static {
     fn touch_heartbeat(&self, now: i64);
     /// Settings > Notifications: whether to show a notification and play the sound.
     fn notify_prefs(&self) -> NotifyPrefs;
+    fn native_labels(&self) -> NativeLabels;
 }
 
 fn now_ms() -> i64 {
@@ -58,12 +59,12 @@ pub fn start(app: AppHandle, store: Arc<dyn SessionStore>) {
                     });
                 }
                 if prefs.desktop {
-                    // ADAPT text per phase (focus / break) if you have it here.
+                    let labels = store.native_labels();
                     let _ = app
                         .notification()
                         .builder()
-                        .title("DEM")
-                        .body("Time is up")
+                        .title(labels.notification_title)
+                        .body(labels.time_is_up)
                         .show();
                 }
                 let _ = app.emit("session-due", &s.id);

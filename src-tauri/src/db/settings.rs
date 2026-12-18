@@ -6,7 +6,8 @@
 
 use std::collections::BTreeMap;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
 
@@ -31,10 +32,80 @@ const SETTINGS: &[(&str, Kind)] = &[
         "appearance.theme",
         Kind::Choice(&["system", "light", "dark"]),
     ),
+    (
+        "appearance.language",
+        Kind::Choice(&[
+            "system", "en", "zh", "es", "ckb", "fa", "ar", "fr", "it", "de", "ja", "ko",
+            "tr", "hi", "id", "pt", "ru", "th",
+        ]),
+    ),
     ("notifications.desktop", Kind::Bool),
     ("notifications.sound", Kind::Bool),
     ("focus.target", Kind::Json(4_000)),
 ];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeLabels {
+    pub notification_title: String,
+    pub window_title: String,
+    pub ready: String,
+    pub focus: String,
+    pub short_break: String,
+    pub long_break: String,
+    pub start: String,
+    pub pause: String,
+    pub resume: String,
+    pub skip: String,
+    pub paused: String,
+    pub mini_timer: String,
+    pub floating_timer: String,
+    pub next_actions: String,
+    pub quick_capture: String,
+    pub open: String,
+    pub quit: String,
+    pub time_is_up: String,
+}
+
+impl NativeLabels {
+    pub fn english() -> Self {
+        let locale: serde_json::Value =
+            serde_json::from_str(include_str!("../../../src/locales/en.json"))
+                .expect("English locale JSON must be valid");
+        serde_json::from_value(locale["native"].clone())
+            .expect("English native labels must match NativeLabels")
+    }
+}
+
+pub fn native_labels(conn: &Connection) -> Result<NativeLabels, AppError> {
+    let stored = conn
+        .query_row(
+            "SELECT value FROM setting WHERE key = 'native.labels'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?;
+    let Some(stored) = stored else {
+        return Ok(NativeLabels::english());
+    };
+    match serde_json::from_str(&stored) {
+        Ok(labels) => Ok(labels),
+        Err(error) => {
+            eprintln!("[dem] invalid native labels in settings: {error}");
+            Ok(NativeLabels::english())
+        }
+    }
+}
+
+pub fn save_native_labels(conn: &Connection, labels: &NativeLabels) -> Result<(), AppError> {
+    let value = serde_json::to_string(labels).map_err(|_| AppError::Internal)?;
+    conn.execute(
+        "INSERT INTO setting(key, value) VALUES('native.labels', ?1)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [value],
+    )?;
+    Ok(())
+}
 
 fn kind_of(key: &str) -> Option<&'static Kind> {
     SETTINGS
@@ -150,9 +221,11 @@ mod tests {
             assert!(all(c).unwrap().is_empty());
             assert_eq!(set(c, "timer.focus_minutes", "30").unwrap(), "30");
             assert_eq!(set(c, "appearance.theme", "dark").unwrap(), "dark");
+            assert_eq!(set(c, "appearance.language", "zh").unwrap(), "zh");
             let saved = all(c).unwrap();
             assert_eq!(saved["timer.focus_minutes"], "30");
             assert_eq!(saved["appearance.theme"], "dark");
+            assert_eq!(saved["appearance.language"], "zh");
         });
     }
 
@@ -199,6 +272,25 @@ mod tests {
             }
             assert!(set(c, "appearance.theme", "system").is_ok());
             assert!(set(c, "appearance.theme", "sepia").is_err());
+            assert!(set(c, "appearance.language", "en").is_ok());
+            assert!(set(c, "appearance.language", "es").is_ok());
+            assert!(set(c, "appearance.language", "ckb").is_ok());
+            assert!(set(c, "appearance.language", "fa").is_ok());
+            for language in ["ar", "fr", "it", "de", "ja", "ko", "tr", "hi", "id", "pt", "ru", "th"] {
+                assert!(set(c, "appearance.language", language).is_ok());
+            }
+            assert!(set(c, "appearance.language", "ckb-IR").is_err());
+        });
+    }
+
+    #[test]
+    fn native_labels_are_persisted_separately_from_web_settings() {
+        with_db(|c| {
+            let mut labels = NativeLabels::english();
+            labels.ready = "DEM · 准备就绪".to_string();
+            save_native_labels(c, &labels).unwrap();
+            assert_eq!(native_labels(c).unwrap().ready, "DEM · 准备就绪");
+            assert!(!all(c).unwrap().contains_key("native.labels"));
         });
     }
 

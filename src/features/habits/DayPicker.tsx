@@ -1,16 +1,20 @@
-import { DAY_INITIALS, DAY_LABELS, toggleDay } from '@/core/habits/logic'
+import { useTranslation } from '@/app/i18n'
+import { toggleDay } from '@/core/habits/logic'
 import { cn } from '@/lib/utils'
 
+const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+
 export function DayPicker(props: { days: number[]; onChange: (days: number[]) => void }) {
+  const { t } = useTranslation()
   return (
-    <div role="group" aria-label="Days" className="flex gap-1.5">
-      {DAY_LABELS.map((label, i) => {
+    <div role="group" aria-label={t("waiting.calendar.days")} className="flex gap-1.5">
+      {WEEKDAY_KEYS.map((day, i) => {
         const on = props.days.includes(i)
         return (
           <button
-            key={label}
+            key={day}
             type="button"
-            aria-label={label}
+            aria-label={t(`waiting.calendar.weekdays.short.${day}`)}
             aria-pressed={on}
             onClick={() => props.onChange(toggleDay(props.days, i))}
             className={cn(
@@ -18,7 +22,7 @@ export function DayPicker(props: { days: number[]; onChange: (days: number[]) =>
               on ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-muted-foreground',
             )}
           >
-            {DAY_INITIALS[i]}
+            {t(`waiting.calendar.weekdays.initial.${day}`)}
           </button>
         )
       })}

@@ -1,4 +1,7 @@
+import type { SupportedLocale } from "@/locales/registry";
+
 export type ThemeSetting = "system" | "light" | "dark";
+export type LanguageSetting = "system" | SupportedLocale;
 
 /** Every setting the app keeps, by its key in the `setting` table. */
 export interface Settings {
@@ -9,6 +12,7 @@ export interface Settings {
   "timer.auto_start_breaks": boolean;
   "timer.auto_start_focus": boolean;
   "appearance.theme": ThemeSetting;
+  "appearance.language": LanguageSetting;
   "notifications.desktop": boolean;
   "notifications.sound": boolean;
   /** What you are working on, as JSON text. Empty: nothing chosen. */

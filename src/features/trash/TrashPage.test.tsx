@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TrashRow } from '@/core/trash/types'
+import zh from '@/locales/zh.json'
+import { i18n } from '@/app/i18n'
 
 const DAY = 86_400_000
 const r = (kind: TrashRow['kind'], id: string, title: string, daysLeft: number, over: Partial<TrashRow> = {}): TrashRow => ({
@@ -37,7 +39,7 @@ beforeEach(() => {
   repo.deleteNow.mockImplementation(async (k: string, id: string) => { rows = rows.filter((x) => !(x.kind === k && x.id === id)) })
   repo.empty.mockImplementation(async () => { const n = rows.length; rows = []; return n })
 })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(async () => { cleanup(); vi.clearAllMocks(); await i18n.changeLanguage('en') })
 
 describe('Trash page', () => {
   it('shows the explanation and groups by days left', async () => {
@@ -105,6 +107,16 @@ describe('Trash page', () => {
     await waitFor(() => expect(repo.restore).toHaveBeenCalledWith('task', 't1'))
     expect((await screen.findByRole('status')).textContent).toContain('Restored “Chase quote” to Next actions')
     expect(screen.queryByText('Chase quote', { selector: 'span' })).toBeNull()
+  })
+
+  it('translates restore destinations in Chinese', async () => {
+    i18n.addResourceBundle('zh', 'translation', zh)
+    await i18n.changeLanguage('zh')
+    mount()
+
+    expect(await screen.findByText('下一步行动')).toBeTruthy()
+    await userEvent.setup().click(screen.getByRole('button', { name: '恢复 Chase quote' }))
+    expect((await screen.findByRole('status')).textContent).toContain('已将“Chase quote”恢复至下一步行动')
   })
 
   it('Delete now needs a confirmation', async () => {

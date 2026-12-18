@@ -143,6 +143,7 @@ pub fn run() {
             commands::sessions::session_extend,
             commands::settings::setting_all,
             commands::settings::setting_set,
+            commands::settings::set_native_labels,
             commands::sessions::session_finish,
             commands::stats::focus_stats,
             tray::timer_snapshot,

@@ -8,8 +8,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslation } from "@/app/i18n";
 import { getSettings, useTimerConfig } from "@/app/settingsStore";
-import { KIND_LABEL } from "@/core/pomodoro/config";
+import type { TFunction } from "i18next";
 import {
   autoStartsNext,
   nextKind,
@@ -66,20 +67,21 @@ export interface PomodoroApi {
 
 const PomodoroContext = createContext<PomodoroApi | null>(null);
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, fallback: string): string {
   if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
-  return "Something went wrong";
+  return fallback;
 }
 
-function announcement(finished: SessionKind, next: SessionKind): [string, string] {
+function announcement(finished: SessionKind, next: SessionKind, t: TFunction): [string, string] {
+  const nextLabel = t(`timer.${next === "focus" ? "focus" : next === "short_break" ? "shortBreak" : "longBreak"}`);
   if (finished === "focus") {
     return [
-      "Focus session complete",
-      `Time for a ${KIND_LABEL[next].toLowerCase()}.`,
+      t("timer.focusComplete"),
+      t("timer.breakBody", { label: nextLabel }),
     ];
   }
-  return ["Break over", "Ready for the next focus session."];
+  return [t("timer.breakOver"), t("timer.nextFocusBody")];
 }
 
 /** Settings > Notifications, read when a session ends. */
@@ -98,6 +100,7 @@ function notificationPrefs(): { desktop: boolean; sound: boolean } {
  * time. The tray icon and the floating timer mirror this state.
  */
 export function PomodoroProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const [state, setState] = useState<PomodoroState | null>(null);
   const [selected, setSelected] = useState<SessionKind>("focus");
   const [now, setNow] = useState(() => Date.now());
@@ -153,7 +156,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
         setSelected(suggestedKind(fresh, Date.now(), configRef.current));
       })
       .catch((e: unknown) => {
-        if (!cancelled) setError(errorMessage(e));
+        if (!cancelled) setError(errorMessage(e, t("common.somethingWentWrong")));
       });
     return () => {
       cancelled = true;
@@ -194,18 +197,18 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
         const { sound, desktop } = notificationPrefs();
         if (sound) playChime();
         if (desktop) {
-          const [title, body] = announcement(session.kind, next);
+          const [title, body] = announcement(session.kind, next, t);
           void notify(title, body);
         }
 
         if (autoStartsNext(session.kind, configRef.current)) await startKind(next);
       } catch (e) {
-        setError(errorMessage(e));
+        setError(errorMessage(e, t("common.somethingWentWrong")));
       } finally {
         completing.current = false;
       }
     },
-    [refresh, startKind],
+    [refresh, startKind, t],
   );
 
   const remaining = active
@@ -221,9 +224,9 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       setError(null);
       await action();
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, t("common.somethingWentWrong")));
     }
-  }, []);
+  }, [t]);
 
   const start = useCallback(() => run(() => startKind(selected)), [run, startKind, selected]);
 

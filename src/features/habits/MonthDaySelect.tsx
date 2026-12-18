@@ -1,11 +1,13 @@
 import { SelectField } from '@/components/ui/select'
+import { useTranslation } from '@/app/i18n'
 
 export function MonthDaySelect(props: { day: number; onChange: (day: number) => void }) {
+  const { t } = useTranslation()
   return (
     <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-      Day of month
+      {t("waiting.habits.dayOfMonth")}
       <SelectField
-        aria-label="Day of month"
+        aria-label={t("waiting.habits.dayOfMonth")}
         value={String(props.day)}
         onValueChange={(value) => props.onChange(Number(value))}
         options={Array.from({ length: 31 }, (_, i) => {
@@ -13,7 +15,7 @@ export function MonthDaySelect(props: { day: number; onChange: (day: number) => 
           return { value: String(day), label: day }
         })}
       />
-      <span className="text-xs">Uses the last day in shorter months.</span>
+      <span className="text-xs">{t("waiting.habits.shortMonthHint")}</span>
     </label>
   )
 }

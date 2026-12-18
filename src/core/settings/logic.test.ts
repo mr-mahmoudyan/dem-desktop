@@ -15,6 +15,7 @@ describe("parseSettings", () => {
       "timer.auto_start_breaks": "false",
       "timer.auto_start_focus": "true",
       "appearance.theme": "dark",
+      "appearance.language": "zh",
       "notifications.desktop": "false",
       "notifications.sound": "false",
       "focus.target": '{"taskTitle":"x"}',
@@ -27,6 +28,7 @@ describe("parseSettings", () => {
       "timer.auto_start_breaks": false,
       "timer.auto_start_focus": true,
       "appearance.theme": "dark",
+      "appearance.language": "zh",
       "notifications.desktop": false,
       "notifications.sound": false,
       "focus.target": '{"taskTitle":"x"}',
@@ -66,6 +68,20 @@ describe("validate", () => {
   it("only allows the three themes", () => {
     expect(validate("appearance.theme", "dark")).toBeNull();
     expect(validate("appearance.theme", "sepia" as never)).toBe("Choose Light, Dark or System");
+  });
+
+  it("only allows supported appearance languages", () => {
+    expect(validate("appearance.language", "zh")).toBeNull();
+    expect(validate("appearance.language", "es")).toBeNull();
+    expect(validate("appearance.language", "ckb")).toBeNull();
+    expect(validate("appearance.language", "fa")).toBeNull();
+    for (const language of ["ar", "fr", "it", "de", "ja", "ko", "tr", "hi", "id", "pt", "ru", "th"]) {
+      expect(validate("appearance.language", language as never)).toBeNull();
+    }
+    expect(validate("appearance.language", "ckb-IR" as never)).toBe(
+      "Choose a supported language",
+    );
+    expect(parseSettings({ "appearance.language": "invalid" })["appearance.language"]).toBe("system");
   });
 
   it("keeps the same limits as the backend", () => {

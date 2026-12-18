@@ -14,9 +14,11 @@ import { projectsLoader } from "@/features/projects/projectsRoute";
 import { habitsLoader } from "@/features/habits/habitsRoute";
 
 const childPath = (path: string) => path.slice(1);
-const placeholderRoute = (path: string, title: string) => ({
+type PlaceholderTitleKey = "app.assistant" | "app.calendar" | "app.review" | "app.reports" | "app.profile";
+
+const placeholderRoute = (path: string, titleKey: PlaceholderTitleKey) => ({
   path: childPath(path),
-  element: <PlaceholderPage title={title} />,
+  element: <PlaceholderPage titleKey={titleKey} />,
 });
 
 export const router = createBrowserRouter([
@@ -50,7 +52,7 @@ export const router = createBrowserRouter([
         Component: AppLayout,
         children: [
           { index: true, element: <Navigate to={ROUTES.pomodoro} replace /> },
-          placeholderRoute(ROUTES.assistant, "Assistant"),
+          placeholderRoute(ROUTES.assistant, "app.assistant"),
           {
             path: childPath(ROUTES.inbox),
             loader: inboxLoader,
@@ -83,7 +85,7 @@ export const router = createBrowserRouter([
             loader: referenceLoader,
             lazy: () => import("@/features/reference/ReferencePage").then(({ ReferencePage }) => ({ Component: ReferencePage })),
           },
-          placeholderRoute(ROUTES.calender, "Calender"),
+          placeholderRoute(ROUTES.calender, "app.calendar"),
           {
             path: childPath(ROUTES.pomodoro),
             lazy: () => import("@/features/pomodoro/PomodoroPage").then(({ PomodoroPage }) => ({ Component: PomodoroPage })),
@@ -93,9 +95,9 @@ export const router = createBrowserRouter([
             loader: habitsLoader,
             lazy: () => import("@/features/habits/HabitsPage").then(({ HabitsPage }) => ({ Component: HabitsPage })),
           },
-          placeholderRoute(ROUTES.review, "Review"),
-          placeholderRoute(ROUTES.reports, "Reports"),
-          placeholderRoute(ROUTES.profile, "Profile"),
+          placeholderRoute(ROUTES.review, "app.review"),
+          placeholderRoute(ROUTES.reports, "app.reports"),
+          placeholderRoute(ROUTES.profile, "app.profile"),
           {
             path: childPath(ROUTES.settings),
             lazy: () => import("@/features/settings/SettingsPage").then(({ SettingsPage }) => ({ Component: SettingsPage })),
@@ -105,7 +107,7 @@ export const router = createBrowserRouter([
             loader: trashLoader,
             lazy: () => import("@/features/trash/TrashPage").then(({ TrashPage }) => ({ Component: TrashPage })),
           },
-          { path: "*", element: <PlaceholderPage title="Page not found" /> },
+          { path: "*", element: <PlaceholderPage titleKey="app.notFound" /> },
         ],
       },
     ],

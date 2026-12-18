@@ -1,12 +1,5 @@
 import type { SessionKind } from "../types";
 
-/** Things to do during a break, from the design. Only a reminder: nothing is saved. */
-export const BREAK_SUGGESTIONS = [
-  "Stand up and stretch",
-  "Drink some water",
-  "Look away from the screen",
-] as const;
-
 /** "Add 2 minutes" on the break screen. */
 export const EXTEND_BREAK_SECONDS = 120;
 

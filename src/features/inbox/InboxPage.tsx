@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from '@/app/i18n'
 import { SelectField } from '@/components/ui/select'
 import { useFetcher, useLoaderData, useNavigate, useSearchParams } from 'react-router'
 import { nextSelection, skipSelection } from '@/core/inbox/logic'
@@ -14,15 +15,9 @@ import { useInboxChanged } from './useInboxChanged'
 
 type TypeFilter = 'all' | InboxKind
 
-const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'text', label: 'Text' },
-  { value: 'voice', label: 'Voice' },
-  { value: 'image', label: 'Image' },
-  { value: 'file', label: 'File' },
-]
+const TYPE_VALUES: TypeFilter[] = ['all', 'text', 'voice', 'image', 'file']
 // Voice and photo capture come later; hide their filters until they exist.
-const VISIBLE_TYPES = TYPE_OPTIONS.filter((o) => o.value !== 'voice')
+const VISIBLE_TYPE_VALUES = TYPE_VALUES.filter((value) => value !== 'voice')
 
 function useNow(everyMs: number) {
   const [now, setNow] = useState(() => Date.now())
@@ -34,6 +29,7 @@ function useNow(everyMs: number) {
 }
 
 export function InboxPage() {
+  const { t } = useTranslation()
   const { items, openCount, projects, query } = useLoaderData<typeof inboxLoader>()
   const [, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -60,7 +56,6 @@ export function InboxPage() {
     if (searchText === query.search) return
     const t = setTimeout(() => setParams({ q: searchText || null }), 200)
     return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText])
 
   function setParams(changes: Record<string, string | null>) {
@@ -122,22 +117,23 @@ export function InboxPage() {
   const clarifyError = clarify.data && !clarify.data.ok ? clarify.data.error : null
   const trashError = trash.data && !trash.data.ok ? trash.data.error : null
   const filtering = !!query.kind || query.search.trim() !== ''
+  const typeOptions = VISIBLE_TYPE_VALUES.map((value) => ({ value, label: t(`inbox.types.${value}`) }))
 
   return (
     <main className="flex min-h-full min-w-0 flex-1">
-      <section aria-label="Capture and inbox" className="relative flex min-w-0 flex-1 flex-col gap-5 p-8">
+      <section aria-label={t("inbox.pageLabel")} className="relative flex min-w-0 flex-1 flex-col gap-5 p-8">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-baseline gap-3.5">
-            <h1 className="m-0 text-[26px] font-semibold">Inbox</h1>
-            <span className="text-[13px] text-muted-foreground">{openCount} to clarify</span>
+            <h1 className="m-0 text-[26px] font-semibold">{t("inbox.title")}</h1>
+            <span className="text-[13px] text-muted-foreground">{t("inbox.toClarify", { count: openCount })}</span>
           </div>
           <div className="flex gap-2">
             <button type="button" className={outlineButton} onClick={() => navigate('/trash')}>
               <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
-              Trash
+              {t("inbox.trash")}
             </button>
             <button type="button" aria-pressed={panelOpen} className={outlineButton} onClick={() => setPanelOpen((v) => !v)}>
-              {panelOpen ? 'Hide clarify panel' : 'Show clarify panel'}
+              {t(panelOpen ? "inbox.hidePanel" : "inbox.showPanel")}
             </button>
           </div>
         </div>
@@ -153,26 +149,26 @@ export function InboxPage() {
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="search"
-            aria-label="Search inbox"
-            placeholder="Search inbox"
+            aria-label={t("inbox.search")}
+            placeholder={t("inbox.search")}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             className={`${inputClass} min-w-[220px] flex-1`}
           />
           <Segmented<TypeFilter>
-            label="Filter by type"
+            label={t("inbox.filterByType")}
             value={query.kind ?? 'all'}
-            options={VISIBLE_TYPES}
+            options={typeOptions}
             onChange={(v) => setParams({ type: v === 'all' ? null : v })}
           />
           <SelectField
-            aria-label="Sort"
+            aria-label={t("inbox.sort")}
             value={query.sort}
             onValueChange={(value) => setParams({ sort: value === 'oldest' ? 'oldest' : null })}
             className="w-[150px]"
             options={[
-              { value: 'newest', label: 'Newest first' },
-              { value: 'oldest', label: 'Oldest first' },
+              { value: 'newest', label: t("inbox.sortOptions.newest") },
+              { value: 'oldest', label: t("inbox.sortOptions.oldest") },
             ]}
           />
         </div>
@@ -181,7 +177,7 @@ export function InboxPage() {
           <InboxList items={items} selectedId={selected?.id ?? null} now={now} onSelect={setSelectedId} />
         ) : (
           <p className="m-0 border-t border-border pt-6 text-sm text-muted-foreground">
-            {filtering ? 'Nothing matches. Clear the search or filter.' : 'Your inbox is empty. Capture anything above.'}
+            {t(filtering ? "inbox.emptyMatches" : "inbox.emptyInbox")}
           </p>
         )}
 
@@ -190,10 +186,10 @@ export function InboxPage() {
             role="status"
             className="absolute inset-x-8 bottom-6 flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-sm"
           >
-            <span>{trashError ?? 'Moved to Trash. Removed for good in 14 days.'}</span>
+            <span>{trashError ?? t("inbox.undoToast")}</span>
             {undo && (
               <button type="button" onClick={doUndo} className="min-h-11 cursor-pointer border-0 bg-transparent px-2 font-semibold">
-                Undo
+                {t("inbox.undo")}
               </button>
             )}
           </div>

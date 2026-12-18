@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { useTranslation } from '@/app/i18n'
 import { useLoaderData, useNavigate } from 'react-router'
 import { ROUTES } from '@/app/routes'
-import { EMPTY_TEXT, STATUS_OPTIONS, progressPercent, progressText } from '@/core/projects/logic'
+import { progressPercent } from '@/core/projects/logic'
 import type { ProjectEdit, ProjectStatus, ProjectTask } from '@/core/projects/types'
 import { formatHm } from '@/core/time'
 import { Segmented, inputClass, outlineButton } from '@/features/inbox/ui'
@@ -16,6 +17,7 @@ import { focusOnProject, focusOnTask } from './startFocus'
 import { projectsLoader } from './projectsRoute'
 
 export function ProjectsPage() {
+  const { t } = useTranslation()
   const { status, rows, detail } = useLoaderData<typeof projectsLoader>()
   const navigate = useNavigate()
   const { run, error, busy } = useRun()
@@ -49,7 +51,7 @@ export function ProjectsPage() {
     const r = await run(() => repo.trash(id))
     if (r.ok) {
       setUndo({
-        message: `Moved “${title}” to Trash`,
+        message: t("projects.movedToTrash", { title }),
         onUndo: () => {
           setUndo(null)
           void run(() => trashRepository.restore('project', id))
@@ -62,26 +64,30 @@ export function ProjectsPage() {
     go()
     navigate(ROUTES.pomodoro)
   }
+  const statusOptions = (['active', 'someday', 'done'] as ProjectStatus[]).map((value) => ({
+    value,
+    label: t(`projects.statusOptions.${value}`),
+  }))
 
   return (
     <main className="flex min-h-full min-w-0 flex-1">
-      <section aria-label="Projects" className="flex w-[440px] flex-none flex-col gap-5 border-r border-border px-6 py-8">
+      <section aria-label={t("projects.pageLabel")} className="flex w-[440px] flex-none flex-col gap-5 border-e border-border px-6 py-8">
         <div className="flex items-center justify-between">
-          <h1 className="m-0 text-[26px] font-semibold">Projects</h1>
+          <h1 className="m-0 text-[26px] font-semibold">{t("projects.title")}</h1>
           <button type="button" className={outlineButton} onClick={() => setAdding(true)}>
-            + New project
+            + {t("projects.newProject")}
           </button>
         </div>
 
         <div>
-          <Segmented<ProjectStatus> label="Status" value={status} options={STATUS_OPTIONS} onChange={openTab} />
+          <Segmented<ProjectStatus> label={t("projects.status")} value={status} options={statusOptions} onChange={openTab} />
         </div>
 
         {adding && (
           <input
             autoFocus
-            aria-label="New project name"
-            placeholder="Project name"
+            aria-label={t("projects.newProjectName")}
+            placeholder={t("projects.projectName")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
@@ -102,7 +108,7 @@ export function ProjectsPage() {
         )}
 
         {rows.length === 0 ? (
-          <p className="m-0 border-t border-border pt-6 text-sm text-muted-foreground">{EMPTY_TEXT[status]}</p>
+          <p className="m-0 border-t border-border pt-6 text-sm text-muted-foreground">{t(`projects.empty.${status}`)}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {rows.map((p) => {
@@ -115,7 +121,7 @@ export function ProjectsPage() {
                     aria-current={selected ? 'true' : undefined}
                     onClick={() => open(p.id)}
                     className={cn(
-                      'flex w-full cursor-pointer flex-col gap-2.5 rounded-xl border bg-card px-4 py-3.5 text-left',
+                      'flex w-full cursor-pointer flex-col gap-2.5 rounded-xl border bg-card px-4 py-3.5 text-start',
                       selected ? 'border-foreground' : 'border-border',
                     )}
                   >
@@ -125,7 +131,7 @@ export function ProjectsPage() {
                     </span>
                     <span
                       role="progressbar"
-                      aria-label={`${p.title} progress`}
+                      aria-label={t("projects.progressLabel", { title: p.title })}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={percent}
@@ -133,7 +139,11 @@ export function ProjectsPage() {
                     >
                       <span className="block h-full rounded-sm bg-foreground" style={{ width: `${percent}%` }} />
                     </span>
-                    <span className="text-xs text-muted-foreground">{progressText(p)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {p.taskTotal === 0
+                        ? t("projects.noSubtasks")
+                        : t("projects.progress", { count: p.taskTotal, done: p.taskDone, total: p.taskTotal })}
+                    </span>
                   </button>
                 </li>
               )
@@ -162,7 +172,7 @@ export function ProjectsPage() {
             onTrash={() => void trash()}
           />
         ) : (
-          <p className="m-0 p-12 text-sm text-muted-foreground">Select a project to see its details.</p>
+          <p className="m-0 p-12 text-sm text-muted-foreground">{t("projects.selectProject")}</p>
         )}
         {undo && <UndoBar message={undo.message} onUndo={undo.onUndo} onClose={() => setUndo(null)} />}
       </div>

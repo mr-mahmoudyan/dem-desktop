@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "@/app/i18n";
 import {
   Select,
   SelectContent,
@@ -14,14 +15,15 @@ import { usePomodoro } from "./PomodoroProvider";
 
 const LABEL = "text-xs uppercase tracking-[0.12em] text-muted-foreground";
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, fallback: string): string {
   if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
-  return "Something went wrong";
+  return fallback;
 }
 
 /** Right-hand side of the Pomodoro page: what to focus on, and how much time it took. */
 export function PomodoroPanel() {
+  const { t } = useTranslation();
   const p = usePomodoro();
   const { target, setTarget } = p;
   const locked = p.active !== null; // the target can't change mid-session
@@ -32,7 +34,7 @@ export function PomodoroPanel() {
   const [addingProject, setAddingProject] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fail = useCallback((e: unknown) => setError(errorMessage(e)), []);
+  const fail = useCallback((e: unknown) => setError(errorMessage(e, t("common.somethingWentWrong"))), [t]);
 
   // Projects
   useEffect(() => {
@@ -68,7 +70,6 @@ export function PomodoroPanel() {
   useEffect(() => {
     reloadTasks().catch(fail);
     // Only when the project changes; reloadTasks changes with every selection.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
   // Time totals: reload when the project changes or a session starts or ends.
@@ -144,26 +145,26 @@ export function PomodoroPanel() {
 
   return (
     <aside
-      aria-label="Project and focus time"
-      className="hidden w-80 flex-none flex-col gap-8 border-l border-border bg-card px-6 py-8 lg:flex"
+      aria-label={t("pomodoro.projectAndFocusTime")}
+      className="hidden w-80 flex-none flex-col gap-8 border-s border-border bg-card px-6 py-8 lg:flex"
     >
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <span className={LABEL}>Project</span>
+          <span className={LABEL}>{t("pomodoro.project")}</span>
           <button
             type="button"
             onClick={() => setAddingProject(true)}
             disabled={locked || addingProject}
             className="min-h-11 rounded-md border border-border px-3 text-[13px] outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
-            + New project
+            + {t("pomodoro.newProject")}
           </button>
         </div>
 
         {addingProject && (
           <TextEntry
-            label="New project name"
-            placeholder="Project name"
+            label={t("pomodoro.newProjectName")}
+            placeholder={t("pomodoro.projectName")}
             onSubmit={createProject}
             onCancel={projects && projects.length > 0 ? () => setAddingProject(false) : undefined}
           />
@@ -176,17 +177,17 @@ export function PomodoroPanel() {
             disabled={locked}
           >
             <SelectTrigger
-              aria-label="Project"
+              aria-label={t("pomodoro.project")}
               className="min-h-12 w-full rounded-md border-foreground bg-card px-3.5 text-[15px] font-semibold"
             >
-              <SelectValue placeholder="Choose a project">
+              <SelectValue placeholder={t("pomodoro.chooseProject")}>
                 {(selectedValue) =>
-                  projects.find((project) => project.id === String(selectedValue))?.title ?? "Choose a project"
+                  projects.find((project) => project.id === String(selectedValue))?.title ?? t("pomodoro.chooseProject")
                 }
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={null}>No project</SelectItem>
+              <SelectItem value={null}>{t("pomodoro.noProject")}</SelectItem>
               {projects.map((project) => (
                 <SelectItem key={project.id} value={project.id}>
                   {project.title}
@@ -198,14 +199,14 @@ export function PomodoroPanel() {
 
         {projects && projects.length === 0 && !addingProject && (
           <p className="text-sm text-muted-foreground">
-            Create a project to choose what to focus on.
+            {t("pomodoro.createProjectPrompt")}
           </p>
         )}
 
         {projectId && (
           <>
             <span id="sub-label" className={cn(LABEL, "mt-2")}>
-              Focus on
+              {t("pomodoro.focusOn")}
             </span>
             <div role="radiogroup" aria-labelledby="sub-label" className="flex flex-col gap-0.5">
               {tasks.map((task) => {
@@ -240,11 +241,11 @@ export function PomodoroPanel() {
               })}
             </div>
             {tasks.length === 0 && (
-              <p className="text-sm text-muted-foreground">No tasks yet. Add the first one below.</p>
+              <p className="text-sm text-muted-foreground">{t("pomodoro.noTasksPrompt")}</p>
             )}
             <TextEntry
-              label="Add a subtask"
-              placeholder="+ Add a subtask"
+              label={t("pomodoro.addSubtask")}
+              placeholder={t("pomodoro.addSubtask")}
               dashed
               onSubmit={createTask}
             />
@@ -259,29 +260,29 @@ export function PomodoroPanel() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <span className={LABEL}>Time on this project</span>
+        <span className={LABEL}>{t("pomodoro.timeOnProject")}</span>
         <div className="flex flex-col gap-0.5">
           <span className="font-display text-[44px] font-light leading-[1.1] tabular-nums">
             {formatHm((stats?.projectMs ?? 0) + (liveInProject ? liveMs : 0))}
           </span>
           <span className="text-[13px] text-muted-foreground">
-            {target.projectTitle ? `All sessions on ${target.projectTitle}` : "Choose a project"}
+            {target.projectTitle ? t("pomodoro.allSessionsOnProject", { project: target.projectTitle }) : t("pomodoro.chooseProject")}
           </span>
         </div>
         <div className="flex justify-between border-t border-border pt-3 text-[13px]">
-          <span className="text-muted-foreground">This session</span>
+          <span className="text-muted-foreground">{t("pomodoro.thisSession")}</span>
           <span className="font-semibold tabular-nums">{formatElapsed(liveMs)}</span>
         </div>
       </section>
 
       <section className="flex flex-col gap-3">
-        <span className={LABEL}>Total focus time</span>
+        <span className={LABEL}>{t("pomodoro.totalFocusTime")}</span>
         <div className="flex justify-between gap-2">
           {(
             [
-              ["Today", stats?.todayMs],
-              ["This week", stats?.weekMs],
-              ["This month", stats?.monthMs],
+              [t("pomodoro.today"), stats?.todayMs],
+              [t("pomodoro.thisWeek"), stats?.weekMs],
+              [t("pomodoro.thisMonth"), stats?.monthMs],
             ] as const
           ).map(([label, value]) => (
             <div key={label} className="flex flex-col gap-0.5">

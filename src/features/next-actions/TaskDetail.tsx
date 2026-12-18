@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useTranslation } from '@/app/i18n'
 import { SelectField } from '@/components/ui/select'
 import { parseDue, parseEstimate } from '@/core/inbox/form'
 import { formatMinutes, sameEdit, toEdit } from '@/core/next-actions/logic'
@@ -16,6 +17,7 @@ export function TaskDetail(props: {
   onFinish: () => void
   onBackToInbox: () => void
 }) {
+  const { t } = useTranslation()
   const { task } = props
   const [edit, setEdit] = useState(() => toEdit(task))
   const [estimate, setEstimate] = useState(task.estimateMin == null ? '' : formatMinutes(task.estimateMin))
@@ -26,7 +28,7 @@ export function TaskDetail(props: {
 
   const save = (next: TaskEdit) => {
     if (!next.title.trim()) {
-      setFieldError({ field: 'title', message: 'Give the task a name' })
+      setFieldError({ field: 'title', message: t("nextActions.details.giveTaskName") })
       return
     }
     if (!sameEdit(lastSaved.current ?? toEdit(task), next)) {
@@ -38,12 +40,12 @@ export function TaskDetail(props: {
   const saveParsed = () => {
     const parsedEstimate = parseEstimate(estimate)
     if (!parsedEstimate.ok) {
-      setFieldError({ field: 'estimateMin', message: 'Use minutes or hours, like 25 min or 1h30' })
+      setFieldError({ field: 'estimateMin', message: t("nextActions.details.estimateHint") })
       return
     }
     const parsedDue = parseDue(edit.dueDate ?? '', new Date())
     if (!parsedDue.ok) {
-      setFieldError({ field: 'dueDate', message: 'Use today, tomorrow, a weekday or YYYY-MM-DD' })
+      setFieldError({ field: 'dueDate', message: t("nextActions.details.dueHint") })
       return
     }
     const next = { ...edit, estimateMin: parsedEstimate.value ?? null, dueDate: parsedDue.value ?? null }
@@ -71,13 +73,13 @@ export function TaskDetail(props: {
   }
 
   return (
-    <aside aria-label="Task details" className="flex w-[400px] flex-none flex-col gap-[18px] border-l border-border bg-card p-6">
+    <aside aria-label={t("nextActions.details.panelLabel")} className="flex w-[400px] flex-none flex-col gap-[18px] border-s border-border bg-card p-6">
       <div className="flex flex-col gap-1">
-        <SectionLabel>Next action</SectionLabel>
+        <SectionLabel>{t("nextActions.details.nextAction")}</SectionLabel>
       </div>
 
       <div className="flex flex-col gap-[18px]">
-        <Field id="task-title" label="Task" error={errorFor('title')}>
+        <Field id="task-title" label={t("nextActions.details.task")} error={errorFor('title')}>
           <input
             id="task-title"
             value={edit.title}
@@ -86,7 +88,7 @@ export function TaskDetail(props: {
             className={inputClass}
           />
         </Field>
-        <Field id="task-notes" label="Notes">
+        <Field id="task-notes" label={t("nextActions.details.notes")}>
           <textarea
             id="task-notes"
             value={edit.notes}
@@ -96,11 +98,11 @@ export function TaskDetail(props: {
             className={`${inputClass} resize-none py-3`}
           />
         </Field>
-        <Field id="task-project" label="Project">
+        <Field id="task-project" label={t("nextActions.details.project")}>
           <SelectField
             id="task-project"
             value={edit.projectId ?? ''}
-            placeholder="No project"
+            placeholder={t("nextActions.details.noProject")}
             onValueChange={(value) => {
               const next = { ...edit, projectId: value || null }
               setField('projectId', next.projectId)
@@ -110,23 +112,23 @@ export function TaskDetail(props: {
           />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field id="task-estimate" label="Estimate" error={errorFor('estimateMin')}>
+          <Field id="task-estimate" label={t("nextActions.details.estimate")} error={errorFor('estimateMin')}>
             <input
               id="task-estimate"
               value={estimate}
               onChange={(event) => { setEstimate(event.target.value); setFieldError(null) }}
               onBlur={saveParsed}
-              placeholder="25 min"
+              placeholder={t("nextActions.details.estimatePlaceholder")}
               className={inputClass}
             />
           </Field>
-          <Field id="task-due" label="Due" error={errorFor('dueDate')}>
+          <Field id="task-due" label={t("nextActions.details.due")} error={errorFor('dueDate')}>
             <input
               id="task-due"
               value={edit.dueDate ?? ''}
               onChange={(event) => setField('dueDate', event.target.value || null)}
               onBlur={saveParsed}
-              placeholder="tomorrow"
+              placeholder={t("nextActions.details.duePlaceholder")}
               className={inputClass}
             />
           </Field>
@@ -134,8 +136,8 @@ export function TaskDetail(props: {
       </div>
 
       <div className="flex flex-col gap-2">
-        <SectionLabel>Subtasks</SectionLabel>
-        <input aria-label="Add a subtask" placeholder="Add a subtask" onKeyDown={addSubtask} className={inputClass} />
+        <SectionLabel>{t("nextActions.details.subtasks")}</SectionLabel>
+        <input aria-label={t("nextActions.details.addSubtask")} placeholder={t("nextActions.details.addSubtask")} onKeyDown={addSubtask} className={inputClass} />
         {subtasks.items.map((subtask) => (
           <div key={subtask.id} className="flex items-center gap-2">
             <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm">
@@ -146,8 +148,8 @@ export function TaskDetail(props: {
               />
               <span className={subtask.done ? 'text-muted-foreground line-through' : ''}>{subtask.title}</span>
             </label>
-            <button type="button" aria-label={`Remove subtask ${subtask.title}`} onClick={() => { void subtasks.remove(subtask.id) }} className={outlineButton}>
-              Remove
+            <button type="button" aria-label={t("nextActions.details.removeSubtask", { title: subtask.title })} onClick={() => { void subtasks.remove(subtask.id) }} className={outlineButton}>
+              {t("nextActions.details.remove")}
             </button>
           </div>
         ))}
@@ -156,9 +158,9 @@ export function TaskDetail(props: {
       {(props.error || subtasks.error) && <p role="alert" className="m-0 text-sm text-destructive">{props.error ?? subtasks.error}</p>}
 
       <div className="mt-auto flex flex-col gap-2.5 border-t border-border pt-3.5">
-        <button type="button" onClick={props.onStart} className="min-h-12 cursor-pointer rounded-full border-0 bg-foreground px-5 text-[15px] font-semibold text-background">Start focus</button>
-        <button type="button" onClick={props.onFinish} className={outlineButton + ' justify-center'}>Finish</button>
-        <button type="button" aria-label="back to Inbox" onClick={props.onBackToInbox} className={outlineButton + ' justify-center'}>Back to Inbox</button>
+        <button type="button" onClick={props.onStart} className="min-h-12 cursor-pointer rounded-full border-0 bg-foreground px-5 text-[15px] font-semibold text-background">{t("nextActions.details.startFocus")}</button>
+        <button type="button" onClick={props.onFinish} className={outlineButton + ' justify-center'}>{t("nextActions.details.finish")}</button>
+        <button type="button" aria-label={t("nextActions.details.backToInboxAria")} onClick={props.onBackToInbox} className={outlineButton + ' justify-center'}>{t("nextActions.details.backToInbox")}</button>
       </div>
     </aside>
   )

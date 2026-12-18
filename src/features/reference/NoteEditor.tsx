@@ -1,5 +1,6 @@
 import { Paperclip, Pin, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from '@/app/i18n'
 import { SelectField } from '@/components/ui/select'
 import { applyFormat, formatBytes, parseTags, sameNote, tagsToText, type Format } from '@/core/reference/logic'
 import type { NoteDetail, NoteEdit } from '@/core/reference/types'
@@ -11,11 +12,11 @@ import { referenceRepository as repo } from '@/platform/referenceRepository'
 import type { Option } from './referenceRoute'
 
 const SAVE_DELAY_MS = 600
-const TOOLS: { kind: Format; label: string; text: string }[] = [
-  { kind: 'bold', label: 'Bold', text: 'B' },
-  { kind: 'italic', label: 'Italic', text: 'I' },
-  { kind: 'list', label: 'List', text: '•' },
-  { kind: 'link', label: 'Link', text: '↗' },
+const TOOLS: { kind: Format; text: string }[] = [
+  { kind: 'bold', text: 'B' },
+  { kind: 'italic', text: 'I' },
+  { kind: 'list', text: '•' },
+  { kind: 'link', text: '↗' },
 ]
 
 const toEdit = (d: NoteDetail): NoteEdit => ({ title: d.title, body: d.body, folderId: d.folderId, projectId: d.projectId, pinned: d.pinned, tags: d.tags })
@@ -28,6 +29,7 @@ export function NoteEditor(props: {
   onSaved: () => void
   onDelete: () => void
 }) {
+  const { t } = useTranslation()
   const { noteId } = props
   const [detail, setDetail] = useState<NoteDetail | null>(null)
   const [form, setForm] = useState<NoteEdit | null>(null)
@@ -117,62 +119,62 @@ export function NoteEditor(props: {
   }
 
   if (!form || !detail) {
-    return <section aria-label="Note" className="flex min-w-0 flex-1 p-8">{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</section>
+    return <section aria-label={t("reference.note")} className="flex min-w-0 flex-1 p-8">{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</section>
   }
 
   return (
-    <section aria-label="Note" className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-8">
+    <section aria-label={t("reference.note")} className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-8">
       <div className="flex items-center gap-2">
-        <input type="text" aria-label="Note title" placeholder="Title" value={form.title} maxLength={1000} onChange={(e) => change({ title: e.target.value })} onBlur={() => void flush()} className={cn(inputClass, 'flex-1 text-lg font-semibold')} />
-        <button type="button" aria-label={form.pinned ? 'Unpin note' : 'Pin note'} aria-pressed={form.pinned} onClick={() => changeNow({ pinned: !form.pinned })} className={cn('flex size-11 flex-none cursor-pointer items-center justify-center rounded-[10px] border border-border', form.pinned ? 'bg-foreground text-background' : 'bg-card')}>
+        <input type="text" aria-label={t("reference.editor.title")} placeholder={t("reference.editor.titlePlaceholder")} value={form.title} maxLength={1000} onChange={(e) => change({ title: e.target.value })} onBlur={() => void flush()} className={cn(inputClass, 'flex-1 text-lg font-semibold')} />
+        <button type="button" aria-label={t(form.pinned ? "reference.editor.unpin" : "reference.editor.pin")} aria-pressed={form.pinned} onClick={() => changeNow({ pinned: !form.pinned })} className={cn('flex size-11 flex-none cursor-pointer items-center justify-center rounded-[10px] border border-border', form.pinned ? 'bg-foreground text-background' : 'bg-card')}>
           <Pin size={18} strokeWidth={1.8} aria-hidden="true" />
         </button>
-        <button type="button" aria-label="Delete note" title="Delete" onClick={props.onDelete} className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-[10px] border border-border bg-card">
+        <button type="button" aria-label={t("reference.editor.delete")} title={t("reference.delete")} onClick={props.onDelete} className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-[10px] border border-border bg-card">
           <Trash2 size={18} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </div>
 
-      <div role="toolbar" aria-label="Format" className="flex gap-1">
-        {TOOLS.map((t) => (
-          <button key={t.kind} type="button" aria-label={t.label} onClick={() => format(t.kind)} className="flex size-11 cursor-pointer items-center justify-center rounded-[10px] border border-border bg-card text-sm font-semibold">{t.text}</button>
+      <div role="toolbar" aria-label={t("reference.editor.format")} className="flex gap-1">
+        {TOOLS.map((tool) => (
+          <button key={tool.kind} type="button" aria-label={t(`reference.editor.formats.${tool.kind}`)} onClick={() => format(tool.kind)} className="flex size-11 cursor-pointer items-center justify-center rounded-[10px] border border-border bg-card text-sm font-semibold">{tool.text}</button>
         ))}
       </div>
 
-      <textarea ref={bodyRef} aria-label="Note body" rows={14} value={form.body} maxLength={20000} onChange={(e) => change({ body: e.target.value })} onBlur={() => void flush()} placeholder="Write here" className={cn(inputClass, 'min-h-[260px] resize-y py-3 leading-relaxed')} />
+      <textarea ref={bodyRef} aria-label={t("reference.editor.body")} rows={14} value={form.body} maxLength={20000} onChange={(e) => change({ body: e.target.value })} onBlur={() => void flush()} placeholder={t("reference.editor.bodyPlaceholder")} className={cn(inputClass, 'min-h-[260px] resize-y py-3 leading-relaxed')} />
 
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-          Folder
+          {t("reference.editor.folder")}
           <SelectField
-            aria-label="Folder"
+            aria-label={t("reference.editor.folder")}
             value={form.folderId ?? ''}
-            placeholder="No folder"
+            placeholder={t("reference.editor.noFolder")}
             onValueChange={(value) => changeNow({ folderId: value || null })}
             options={props.folders.map((f) => ({ value: f.id, label: f.name }))}
           />
         </label>
         <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-          Linked to
+          {t("reference.editor.linkedTo")}
           <SelectField
-            aria-label="Linked to"
+            aria-label={t("reference.editor.linkedTo")}
             value={form.projectId ?? ''}
-            placeholder="No project"
+            placeholder={t("reference.editor.noProject")}
             onValueChange={(value) => changeNow({ projectId: value || null })}
             options={props.projects.map((p) => ({ value: p.id, label: p.name }))}
           />
         </label>
       </div>
       <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-        Tags
-        <input type="text" placeholder="home, router" value={tagText} onChange={(e) => { setTagText(e.target.value); change({ tags: parseTags(e.target.value) }) }} onBlur={() => { setTagText(tagsToText(form.tags)); void flush() }} className={inputClass} />
+        {t("reference.editor.tags")}
+        <input type="text" placeholder={t("reference.editor.tagsPlaceholder")} value={tagText} onChange={(e) => { setTagText(e.target.value); change({ tags: parseTags(e.target.value) }) }} onBlur={() => { setTagText(tagsToText(form.tags)); void flush() }} className={inputClass} />
       </label>
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <SectionLabel>Files</SectionLabel>
+          <SectionLabel>{t("reference.editor.files")}</SectionLabel>
           <button type="button" className={outlineButton} onClick={() => void attach()}>
             <Paperclip size={16} strokeWidth={1.8} aria-hidden="true" />
-            + Attach file
+            + {t("reference.editor.attach")}
           </button>
         </div>
         <ul className="m-0 flex list-none flex-col p-0">
@@ -180,7 +182,7 @@ export function NoteEditor(props: {
             <li key={a.id} className="flex min-h-11 items-center gap-2 border-b border-border py-1 text-sm">
               <span className="min-w-0 flex-1 truncate">{a.fileName}</span>
               <span className="flex-none text-xs text-muted-foreground">{formatBytes(a.fileSize)}</span>
-              <button type="button" aria-label={`Remove ${a.fileName}`} onClick={() => void detach(a.id)} className="flex size-9 flex-none cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground">
+              <button type="button" aria-label={t("reference.editor.removeAttachment", { name: a.fileName })} onClick={() => void detach(a.id)} className="flex size-9 flex-none cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground">
                 <X size={14} strokeWidth={1.8} aria-hidden="true" />
               </button>
             </li>

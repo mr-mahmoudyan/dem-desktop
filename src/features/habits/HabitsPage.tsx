@@ -1,9 +1,10 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { useLoaderData, useNavigate } from 'react-router'
+import { useTranslation } from '@/app/i18n'
 import { ROUTES } from '@/app/routes'
 import {
-  DAY_LABELS, DAY_INITIALS, currentStreak, formatWeekRange, groupByRoutine, isScheduled, stepsText, streakText,
+  currentStreak, formatWeekRange, groupByRoutine, isScheduled,
 } from '@/core/habits/logic'
 import type { Habit, HabitEdit, NewHabit, StepInput } from '@/core/habits/types'
 import { SectionLabel, outlineButton } from '@/features/inbox/ui'
@@ -16,7 +17,19 @@ import { HabitAside } from './HabitAside'
 import { NewHabitDialog } from './NewHabitDialog'
 import { habitsLoader } from './habitsRoute'
 
+const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+
+function formatWeekRangeLocalized(days: string[], locale: string): string {
+  if (locale === 'en') return formatWeekRange(days)
+  const formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
+  const start = new Date(`${days[0]}T12:00:00`)
+  const end = new Date(`${days[days.length - 1]}T12:00:00`)
+  return `${formatter.format(start)}–${formatter.format(end)}`
+}
+
 export function HabitsPage() {
+  const { t } = useTranslation()
+  const language = document.documentElement.lang || 'en'
   const { habits, today, week, selectedId } = useLoaderData<typeof habitsLoader>()
   const navigate = useNavigate()
   const { run, error, busy } = useRun()
@@ -38,7 +51,7 @@ export function HabitsPage() {
     const r = await run(() => repo.trash(h.id))
     if (r.ok) {
       setUndo({
-        message: `Moved “${h.title}” to Trash`,
+        message: t("waiting.habits.movedToTrash", { title: h.title }),
         onUndo: () => {
           setUndo(null)
           void run(() => trashRepository.restore('habit', h.id))
@@ -49,14 +62,14 @@ export function HabitsPage() {
 
   return (
     <main className="flex min-h-full min-w-0 flex-1">
-      <section aria-label="Habits" className="relative flex min-w-0 flex-1 flex-col gap-5 px-8 py-8">
+      <section aria-label={t("waiting.habits.title")} className="relative flex min-w-0 flex-1 flex-col gap-5 px-8 py-8">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="m-0 text-[26px] font-semibold">Habits</h1>
-            <p className="m-0 mt-0.5 text-sm text-muted-foreground">{formatWeekRange(week)}</p>
+            <h1 className="m-0 text-[26px] font-semibold">{t("waiting.habits.title")}</h1>
+            <p className="m-0 mt-0.5 text-sm text-muted-foreground">{formatWeekRangeLocalized(week, language)}</p>
           </div>
           <button type="button" className={outlineButton} onClick={() => setCreating(true)}>
-            + New habit
+            + {t("waiting.habits.newHabit")}
           </button>
         </div>
 
@@ -64,18 +77,18 @@ export function HabitsPage() {
 
         {habits.length === 0 ? (
           <p className="m-0 border-t border-border pt-6 text-sm text-muted-foreground">
-            No habits yet. Create one to start a routine.
+            {t("waiting.habits.empty")}
           </p>
         ) : (
           <>
             <div aria-hidden="true" className="flex justify-end gap-1.5 px-4 text-xs text-muted-foreground">
-              {DAY_INITIALS.map((d, i) => (
-                <span key={i} className="w-10 text-center">{d}</span>
+              {WEEKDAY_KEYS.map((day) => (
+                <span key={day} className="w-10 text-center">{t(`waiting.calendar.weekdays.initial.${day}`)}</span>
               ))}
             </div>
             {groupByRoutine(habits).map((g) => (
               <div key={g.routine} className="flex flex-col gap-2.5">
-                <SectionLabel>{g.label}</SectionLabel>
+                <SectionLabel>{t(`waiting.habits.routines.${g.routine}`)}</SectionLabel>
                 <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                   {g.habits.map((h) => (
                     <li
@@ -86,11 +99,11 @@ export function HabitsPage() {
                         type="button"
                         aria-current={h.id === selectedId ? 'true' : undefined}
                         onClick={() => navigate(`${ROUTES.habits}/${h.id}`)}
-                        className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5 border-0 bg-transparent p-0 text-left"
+                        className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5 border-0 bg-transparent p-0 text-start"
                       >
                         <span className="truncate font-semibold">{h.title}</span>
                         <span className="text-xs text-muted-foreground">
-                          {stepsText(h.steps.length)} · {streakText(currentStreak(h, today))}
+                          {t("waiting.habits.stepsCount", { count: h.steps.length })} · {t("waiting.habits.streakDays", { count: currentStreak(h, today) })}
                         </span>
                       </button>
                       <div className="flex flex-none gap-1.5">
@@ -98,12 +111,14 @@ export function HabitsPage() {
                           const done = h.checks.includes(iso)
                           const scheduled = isScheduled(h, iso)
                           const future = iso > today
-                          const label = DAY_LABELS[i]
+                          const dayKey = WEEKDAY_KEYS[i]
+                          const label = t(`waiting.calendar.weekdays.short.${dayKey}`)
+                          const state = done ? t("waiting.habits.done") : scheduled ? t("waiting.habits.notDone") : t("waiting.habits.notScheduled")
                           return (
                             <button
                               key={iso}
                               type="button"
-                              aria-label={`${label}, ${done ? 'done' : scheduled ? 'not done' : 'not scheduled'}`}
+                              aria-label={t("waiting.habits.dayState", { day: label, state })}
                               aria-pressed={done}
                               disabled={busy || future || (!scheduled && !done)}
                               onClick={() => void run(() => repo.check(h.id, iso, !done, today))}

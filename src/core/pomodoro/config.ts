@@ -18,11 +18,5 @@ export const DEFAULT_TIMER_CONFIG: TimerConfig = {
   autoStartFocus: false,
 };
 
-export const KIND_LABEL: Record<SessionKind, string> = {
-  focus: "Focus",
-  short_break: "Short break",
-  long_break: "Long break",
-};
-
 /** After this long idle, a new launch starts with Focus again. */
 export const STALE_AFTER_MS = 60 * 60 * 1000;
